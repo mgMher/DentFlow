@@ -236,7 +236,8 @@ describe('Appointment conflicts and status transitions (e2e)', () => {
                 expect(r.body.code).toBe('invalidStatusTransition');
             }
             expect((await cancel(a._id)).status).toBe(400);
-            expect((await move(a._id, -1, 6)).body.code).toBe('appointmentNotEditable');
+            // F14: a finished visit keeps its time.
+            expect((await move(a._id, -1, 6)).body.code).toBe('appointmentLocked');
         });
 
         it('in_progress can only complete', async () => {
@@ -247,14 +248,15 @@ describe('Appointment conflicts and status transitions (e2e)', () => {
             }
         });
 
-        it('no-show and outcomes cannot be recorded before the visit starts', async () => {
+        it('no-show and outcomes cannot be recorded before the visit day (F14: the visit itself may start early that day)', async () => {
             const d = nextDay();
             const a = (await book({ patient: p, d, h: 8 })).data;
-            for (const status of ['in_progress', 'completed', 'no_show']) {
+            for (const status of ['arrived', 'in_progress', 'completed']) {
                 const r = await setStatus(a._id, status);
                 expect(r.status).toBe(400);
-                expect(r.body.code).toBe('appointmentNotStarted');
+                expect(r.body.code).toBe('appointmentNotToday');
             }
+            expect((await setStatus(a._id, 'no_show')).body.code).toBe('appointmentNotStarted');
         });
 
         it('cancelled goes through /cancel with a reason, and can be restored if the slot is free', async () => {

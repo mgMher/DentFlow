@@ -850,6 +850,30 @@ A platform admin (created with `npm run platform:admin`), two clinics (one new s
 | PA-15 | Platform admins | Add one; they set a password from the email; remove them; remove yourself | Invite works; removed one signed out; yourself refused | PASS (browser + e2e) |
 | PA-16 | Languages, phone | hy / ru / en; 375 px | All texts translated; tables scroll in their own box | PASS (browser, audit) |
 
+## 36. F14 — appointment editing, quick new patient, "Arrived"
+
+Reception, two dentists, two chairs; an appointment later today, one on a later day, one finished yesterday.
+
+| ID | What to test | Steps | Expected | Status |
+|---|---|---|---|---|
+| AE-01 | Edit before the visit | Appointment → Edit: other patient, dentist, chair, time, treatments, notes | Saved; the log shows "patient: A → B", dentist and chair by name | PASS (browser + e2e) |
+| AE-02 | Other patient busy | Change the patient to one booked elsewhere at that time; to an archived one | Refused (conflict / "can't be booked"); nothing changes | PASS (e2e) |
+| AE-03 | Patient or chair only | Change only the patient of a booking outside the dentist's hours | Saved without asking about working hours again | PASS (browser) |
+| AE-04 | Started / finished visit | Edit a started visit | Notice "only treatments and notes"; patient, dentist, chair, date, time, length greyed; notes saved. API refuses the others with `appointmentLocked` | PASS (browser + e2e) |
+| AE-05 | Cancelled | Edit a cancelled appointment | Refused (`appointmentNotEditable`) | PASS (e2e) |
+| AE-06 | Arrived | Appointment today → "Patient arrived" | No "are you sure?"; status "Arrived", time shown; violet "Waiting since 10:02" on the calendar; dashboard "Waiting now · 1" | PASS (browser + e2e) |
+| AE-07 | Undo arrival | "Undo arrival" | Back to confirmed, arrival time cleared | PASS (e2e) |
+| AE-08 | Early start | Arrived at 02:09 for 10:15 → "Start visit" | Started; "Arrived 02:09 · Started 02:10" | PASS (browser + e2e) |
+| AE-09 | Later day | Appointment tomorrow | No Arrived / Start / Complete buttons; API `appointmentNotToday`; no-show only after the time (`appointmentNotStarted`) | PASS (e2e) |
+| AE-10 | Arrived patient left | Cancel an arrived appointment | Cancelled; no-show not offered | PASS (e2e) |
+| AE-11 | Quick new patient | Booking form → type an unknown name → "+ New patient «…»" | Small form with the names filled in (surname first); name + phone; created and selected | PASS (browser + e2e) |
+| AE-12 | Phone already a patient's | Type an existing phone (any format, e.g. 077 33 33 33) | Warning with the patient and "Use this patient" | PASS (browser) |
+| AE-13 | No birth date | Patient without birth date and gender; full form save | Saved; profile shows "-"; gender not preselected; birth date can be set and cleared | PASS (browser + e2e) |
+| AE-14 | Length from treatments | Pick "Filling" (45 min) on a 30-min calendar slot | Length becomes 45 min; a length picked by hand stays | PASS (browser) |
+| AE-15 | Don't lose a form | Fill the booking form, press Esc | "Discard changes?" with "Keep editing" / "Discard" | PASS (browser) |
+| AE-16 | Fewer confirmations | Confirm / Arrived / Start | Done at once; only "Mark completed" and "No-show" ask first | PASS (browser) |
+| AE-17 | Button wording | Confirmed appointment | "Mark as not confirmed" instead of the old "Book again at this time" | PASS (browser) |
+
 ---
 
 ## Known gaps (not bugs — not yet built)

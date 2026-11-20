@@ -171,11 +171,12 @@ export class Patient {
     @Prop({ trim: true })
     patronymic: string;
 
-    @Prop({ required: true })
-    dateOfBirth: Date;
+    /** F14: optional — reception often books a caller before knowing it. */
+    @Prop()
+    dateOfBirth?: Date;
 
-    @Prop({ required: true, enum: Gender })
-    gender: Gender;
+    @Prop({ enum: Gender })
+    gender?: Gender;
 
     @Prop({ required: true, trim: true })
     phone: string;

@@ -5,6 +5,7 @@ export const HEADER_HEIGHT = 64;
 export const APPOINTMENT_STATUS_COLORS: Record<string, string> = {
     scheduled: '#3182CE',
     confirmed: '#38A169',
+    arrived: '#805AD5',
     in_progress: '#ED8936',
     completed: '#0B5E6E',
     cancelled: '#E53E3E',

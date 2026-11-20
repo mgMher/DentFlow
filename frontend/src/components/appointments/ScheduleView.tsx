@@ -13,7 +13,7 @@ import { localeMap } from '../../utils/formatters';
 import { patientName, staffName } from '../../utils/references';
 import { staffRefId } from '../../utils/staff';
 import { APPOINTMENT_STATUS_COLORS } from '../../utils/constants';
-import { appointmentLabel, statusKey } from '../../utils/appointments';
+import { EDITABLE, appointmentLabel, statusKey } from '../../utils/appointments';
 import { toLocalDateString } from '../../utils/dates';
 
 export type ScheduleMode = 'dentist' | 'room';
@@ -61,7 +61,6 @@ interface ScheduleViewProps {
 }
 
 const NO_ROOM = '__none';
-const EDITABLE = ['scheduled', 'confirmed'];
 const DnDCalendar = withDragAndDrop<ScheduleEvent, { id: string; title: string }>(Calendar);
 
 const ref = (value: unknown): string =>
@@ -231,6 +230,12 @@ const ScheduleView: React.FC<ScheduleViewProps> = ({
                 <Typography variant="caption" fontWeight={700} component="div" noWrap>
                     {format(event.start, 'HH:mm')} {event.title}
                 </Typography>
+                {a.status === 'arrived' && a.arrivedAt && (
+                    // F14: the patient is in the waiting room.
+                    <Typography variant="caption" component="div" noWrap fontWeight={600}>
+                        {t('appointments.waitingSince', { time: format(new Date(a.arrivedAt), 'HH:mm') })}
+                    </Typography>
+                )}
                 <Typography variant="caption" component="div" noWrap sx={{ opacity: 0.9 }}>
                     {appointmentLabel(a)}
                 </Typography>

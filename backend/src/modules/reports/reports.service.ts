@@ -591,6 +591,15 @@ export class ReportsService {
                 this.recentActivity(viewer, currency),
             ]);
 
+        // F14: patients in the clinic now, longest wait first.
+        const waiting = await this.appointmentModel
+            .find({ clinicId, startTime: { $gte: today.start, $lt: today.end }, status: S.ARRIVED, ...own })
+            .sort({ arrivedAt: 1 })
+            .limit(20)
+            .populate('patientId', 'firstName lastName patronymic')
+            .populate('dentistId', 'firstName lastName')
+            .lean();
+
         const count = (status: AppointmentStatus) => todayByStatus.find((s) => s._id === status)?.count ?? 0;
         return {
             timezone,
@@ -601,6 +610,7 @@ export class ReportsService {
                     .reduce((sum, s) => sum + s.count, 0),
                 completed: count(S.COMPLETED),
                 noShow: count(S.NO_SHOW),
+                waiting: count(S.ARRIVED),
             },
             activePatients,
             newPatientsThisMonth: newPatients,
@@ -616,6 +626,7 @@ export class ReportsService {
                 : {}),
             ...(revenue ? { monthRevenue: { currency, amount: toMajor(revenue.total, currency) } } : {}),
             upcomingAppointments: upcoming,
+            waitingAppointments: waiting,
             recentActivity,
         };
     }

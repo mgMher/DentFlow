@@ -44,6 +44,7 @@ const DEFAULT_DAY = { start: '08:00', end: '20:00' };
 export const SLOT_HOLDING_STATUSES = [
     AppointmentStatus.SCHEDULED,
     AppointmentStatus.CONFIRMED,
+    AppointmentStatus.ARRIVED,
     AppointmentStatus.IN_PROGRESS,
     AppointmentStatus.COMPLETED,
 ];
@@ -182,7 +183,7 @@ export class ScheduleService {
         const overlappingAppointments = await this.appointmentModel.countDocuments({
             clinicId: oid(clinicId),
             dentistId: dentistRefId,
-            status: { $in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED] },
+            status: { $in: [AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED, AppointmentStatus.ARRIVED] },
             startTime: { $lt: endTime },
             endTime: { $gt: startTime },
         });

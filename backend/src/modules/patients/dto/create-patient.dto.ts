@@ -167,15 +167,15 @@ export class CreatePatientDto {
     @MaxLength(100)
     patronymic?: string | null;
 
-    @ApiProperty({ example: '1990-05-15' })
-    @IsNotEmpty()
+    @ApiPropertyOptional({ example: '1990-05-15', description: 'Optional (F14); send `null` on update to clear it.', nullable: true })
+    @IsOptional()
     @IsDateString()
-    dateOfBirth: string;
+    dateOfBirth?: string | null;
 
-    @ApiProperty({ enum: Gender, example: Gender.MALE })
-    @IsNotEmpty()
+    @ApiPropertyOptional({ enum: Gender, example: Gender.MALE, nullable: true })
+    @IsOptional()
     @IsEnum(Gender)
-    gender: Gender;
+    gender?: Gender | null;
 
     @ApiProperty({
         example: '+37493123456',

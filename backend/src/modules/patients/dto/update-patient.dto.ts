@@ -12,11 +12,11 @@ import {
 } from 'class-validator';
 import { IsOptionalNotNull } from 'src/common/decorators';
 import { ARMENIAN_PHONE_E164, ARMENIAN_PHONE_MESSAGE } from 'src/common/utils';
-import { Gender, PatientStatus } from '../patient.schema';
+import { PatientStatus } from '../patient.schema';
 import { CreatePatientDto, toArmenianPhone } from './create-patient.dto';
 
 /** Fields every patient must have: they may be omitted on update, but never cleared. */
-const REQUIRED_FIELDS = ['firstName', 'lastName', 'dateOfBirth', 'gender', 'phone'] as const;
+const REQUIRED_FIELDS = ['firstName', 'lastName', 'phone'] as const;
 
 /**
  * Partial update. For optional fields `null` means "clear it"; the required
@@ -40,16 +40,6 @@ export class UpdatePatientDto extends PartialType(OmitType(CreatePatientDto, REQ
     @IsString()
     @MaxLength(100)
     lastName?: string;
-
-    @ApiPropertyOptional({ example: '1990-05-15' })
-    @IsOptionalNotNull()
-    @IsDateString()
-    dateOfBirth?: string;
-
-    @ApiPropertyOptional({ enum: Gender })
-    @IsOptionalNotNull()
-    @IsEnum(Gender)
-    gender?: Gender;
 
     @ApiPropertyOptional({ example: '+37493123456' })
     @Transform(toArmenianPhone)

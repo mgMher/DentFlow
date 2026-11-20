@@ -268,6 +268,9 @@ built from treatment entries. Reports come after billing because they read billi
 | F11 | ✅ Export reports to Excel/CSV; dentist commission from collected revenue — built 2026-11-15, see below | Owners ask for it |
 | F12 | ✅ Periodontal chart, mixed dentition — built 2026-11-16, see below | Specialist clinics |
 | F13 | ✅ Platform super-admin (list clinics, support) — built 2026-11-16, see below | Needed to run the SaaS |
+| F14 | ✅ Appointment editing, quick new patient, "Arrived" status — built 2026-11-21, see below | Reception can't fix a booking or book a new caller |
+| F15 | Visit panel: chart, work done today, clinical note, finish → bill — planned (review phase 1) | Visit, chart and invoice are not one flow |
+| F16 | Invoices from unbilled work across visits — planned (review phase 1) | One invoice per visit only |
 
 ### F1 — Treatment plans — ✅ built 2026-11-12, branch `feat/f1-treatment-plans`
 
@@ -445,6 +448,52 @@ Decisions (agreed 2026-11-16): support may look inside a clinic only read-only a
 - [x] **Fixed on the way.** Dates like 2026-02-31 were accepted (`Date.parse` rolls them into March): new `isCalendarDate` used for perio exam dates and end dates. Three older e2e tests (account, audit, fiscal) took "today" in UTC and failed between midnight and 4 a.m. Yerevan time; they use the clinic's day now
 - [x] Tests: `test/e2e/platform.e2e-spec.ts` (15), `isCalendarDate` unit test; all 299 e2e and 39 unit tests pass; browser (first admin from the command and its link, allowing support as a clinic admin, the read-only view and its refusal, exit, the platform log, last day in the past → clinic banners and refused change, suspension, adding an admin; en / ru / hy; phone width)
 - [ ] Not built: billing the clinics (plans are labels; payment is outside DentFlow); one login across clinics; platform admin roles (all platform admins can do everything); support views of a suspended clinic; a notice to the clinic by email when its trial ends; deleting a clinic and its data
+
+---
+
+## 4b. Product review 2026-11-21 — backlog
+
+A full walk of the product in Armenian as a new clinic (demo clinic «Արարատ Դենտալ» left in the dev database; logins in the git-ignored `.env.local`). Each part works, but they don't join into one visit. Phases, in order:
+
+- **Phase 1 — visit flow** (F14–F16 below): edit appointments, quick new patient, "Arrived", the visit panel (chart, work done, clinical note, finish → bill), invoices from unbilled work of several visits.
+- **Phase 2 — polish:** plan price × teeth (implant on 36 and 46 billed once — a bug); tables wider than the screen (actions cut off on staff, services, blocked times; cards on phones); chart "planned" ↔ treatment plans as one thing; treatments named in the clinic's language (English required today, US CDT codes in the default catalog); raw codes shown (`trial`, `meeting`/`vacation`/`break` in the log) and typos («Նոտաներ», «Օրոնել», «Սկսբի», «ձևանմուսներ», «Պացիենտ»/«Հիվանդ»); booking: duration from treatments, teeth, patient alerts, no data loss on Esc, no confirm on every status click; patient card: allergy alert, balance, quick actions, list columns and filters, duplicates; chart: tooth pictures, several teeth at once, more conditions, ICD-10; dentist on a new chart record = the visit's dentist; invoice: tooth and dentist per line, invoice discount, edit, send, number prefix; staff invited by link; commission per category; breaks and holidays; Monday-first week everywhere; logo, ՀՎՀՀ and bank details; empty Notifications settings tab; dentist sees only their own activity; setup checklist for a new clinic.
+- **Phase 3 — Armenia:** e-HDM fiscal receipts (real); Viber reminders, a platform Telegram bot, local SMS; Idram / TelCell / ArCa QR, split payment, gift certificates; expenses and cash out.
+- **Phase 4 — new modules:** prescriptions; printable consent forms; lab orders; recalls (6-month check-up); waitlist; online booking; materials stock; more reports (by dentist and service, no-shows, chair use, referral sources).
+
+### F14 — Appointment editing, quick new patient, "Arrived" — ✅ built 2026-11-21, branch `feat/f14-appointment-editing`
+
+Decisions (agreed 2026-11-21): free editing before the visit starts; after it starts or ends only notes and planned treatments; quick patient needs first name, last name and phone, birth date optional everywhere; a new "Arrived" status and starting a visit any time that day.
+
+- [x] **Edit an appointment.** "Edit" on the appointment page opens the booking form filled in (it was "Reschedule", without the patient). Scheduled, confirmed or arrived: patient, dentist, chair, time, planned treatments, notes (`PATCH /appointments/:id` takes `patientId`; the new patient must be bookable and free then). Changing only the patient or chair does not ask about the dentist's hours again. Started or finished: only notes and planned treatments; the rest greyed in the form and refused by the API (`appointmentLocked`; sending unchanged values is fine). Cancelled / no-show: not editable. An emptied note is now cleared (it used to be kept)
+- [x] **Names in the log.** A changed patient, dentist or chair is logged by name ("Petrosyan Ani → Avagyan Hayk"), not as ids (also for older reschedules' dentist and chair)
+- [x] **Quick new patient** in the booking form: "+ New patient «typed text»" at the end of the search list → surname, name (filled from what was typed; digits go to the phone), phone, optional birth date → created and selected. A phone that is already a patient's (any format) shows them with "Use this patient". Birth date and gender are optional in the API and the full form (gender no longer preselected; both can be cleared); the profile shows "-"
+- [x] **Arrived.** Status `arrived` (from scheduled / confirmed; "Undo arrival" goes back to confirmed and clears the time; an arrived patient who left can be cancelled, a no-show can't be set). `arrivedAt`, `startedAt`, `completedAt` are recorded and shown ("Arrived 02:09 · Started 02:10"). Calendar: violet with "Waiting since 02:09"; dashboard: "Waiting now" list (longest wait first, `waitingAppointments`, `today.waiting`). Arrival holds the slot like a booking. A patient's own Telegram cancel still works only on an open booking
+- [x] **Start any time that day.** Arrived / in progress / completed may be set any time on the appointment's own day in the clinic's timezone (was: from 30 minutes before); a later day is refused (`appointmentNotToday`); no-show only once the booked time has come
+- [x] Booking form: the length follows the treatments picked (a calendar slot only suggests one; a length picked by hand stays); Esc or a click outside a filled form asks "Discard changes?" (Keep editing / Discard)
+- [x] Status buttons: only "Mark completed" and "No-show" ask "are you sure?"; the next step is the filled button; confirmed → scheduled reads "Mark as not confirmed" (was "Book again at this time")
+- [x] Tests: `test/e2e/appointment-editing.e2e-spec.ts` (8); two older expectations in `appointments.e2e-spec.ts` follow the new rules; browser walk in Armenian (quick patient with the duplicate-phone warning, length from treatments, discard guard, arrived on calendar and dashboard, patient change while waiting, early start, locked edit, patient without birth date)
+- [ ] Not built (F15): the visit panel over the calendar — the appointment still opens as a page. The waiting list has no sound or push notice for the dentist
+
+### F15 — Visit panel — planned
+
+Decisions (agreed 2026-11-21): the visit happens in a side panel over the calendar; finishing shows a dialog with today's work and "Create invoice now" ticked; the appointment's planned treatments are offered in "work done today" but recorded only when ticked; a structured clinical note with clinic templates.
+
+- [ ] **Side panel** from the calendar (and from patient visit history, notifications, the dashboard): header with patient, age, allergy / condition alerts, balance; status actions (Confirm, Arrived, Start, Finish, No-show, Cancel, Edit, Move). `/appointments/:id` shows the same content as a page for links
+- [ ] **Chart in the panel:** the odontogram; a tooth opens its record inside the panel; work recorded here is linked to the visit (`appointmentId`) and its dentist
+- [ ] **Work done today:** the visit's done chart entries with teeth, surfaces and price; planned treatments of the appointment and due items of an accepted plan offered unticked; "+ Add work"
+- [ ] **Clinical note:** complaint, findings, diagnosis, work done, recommendations; templates made by the clinic (Settings) fill it in one click; printable visit record; in the patient's visit history
+- [ ] **Finish visit:** summary of today's work with prices → "Create invoice now" (ticked; unticked = stays unbilled), "Book next visit" (opens the booking form for the same patient and dentist)
+- [ ] Tests, docs, translations, browser walk (desktop and tablet)
+
+### F16 — Invoices from unbilled work — planned
+
+Decision (agreed 2026-11-21): an invoice takes any done, unbilled work of the patient from any of their visits; each line keeps its own visit, tooth and dentist; a visit can be split across invoices.
+
+- [ ] Invoice: `appointmentIds` (all the visits its lines come from) instead of one `appointmentId` (kept for old invoices, migrated); the form's "Visit" field becomes "Unbilled work" grouped by visit (date, dentist), tick lines or a whole visit
+- [ ] Lines keep `treatmentEntryId`, teeth and dentist; commission keeps using the line's dentist (unchanged rule: entry's dentist, else the visit's)
+- [ ] A visit's work can go to several invoices (one line → one live invoice, as today); a visit shows "billed / partly billed / unbilled"
+- [ ] Patient card and Debtors: "unbilled work" total next to the balance
+- [ ] Tests, docs, translations, browser walk
 
 ---
 

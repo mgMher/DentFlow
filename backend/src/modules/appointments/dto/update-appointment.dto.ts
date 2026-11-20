@@ -4,10 +4,12 @@ import { AppointmentStatus, CancelReason } from '../appointment.schema';
 import { CreateAppointmentDto } from './create-appointment.dto';
 
 /**
- * Reschedule or edit details. The patient is fixed: booking someone else
- * means a new appointment. Status has its own endpoint.
+ * Reschedule or edit details (F14: the patient too). Before the visit starts
+ * everything may change; once it has started or ended only notes and planned
+ * treatments (the rest is refused with `appointmentLocked`). Status has its
+ * own endpoint.
  */
-export class UpdateAppointmentDto extends PartialType(OmitType(CreateAppointmentDto, ['patientId', 'treatmentRoomId'] as const)) {
+export class UpdateAppointmentDto extends PartialType(OmitType(CreateAppointmentDto, ['treatmentRoomId'] as const)) {
     @ApiPropertyOptional({ nullable: true, description: '`null` takes the appointment out of its chair' })
     @ValidateIf((_, value) => value !== null)
     @IsOptional()

@@ -4,6 +4,7 @@ import { Appointment, AppointmentStatus, Treatment } from '../types';
 export const APPOINTMENT_STATUSES: AppointmentStatus[] = [
     'scheduled',
     'confirmed',
+    'arrived',
     'in_progress',
     'completed',
     'cancelled',
@@ -16,18 +17,24 @@ export const APPOINTMENT_STATUSES: AppointmentStatus[] = [
  * separate action because it needs a reason.
  */
 export const STATUS_TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
-    scheduled: ['confirmed', 'in_progress', 'completed', 'no_show'],
-    confirmed: ['scheduled', 'in_progress', 'completed', 'no_show'],
+    scheduled: ['confirmed', 'arrived', 'in_progress', 'completed', 'no_show'],
+    confirmed: ['scheduled', 'arrived', 'in_progress', 'completed', 'no_show'],
+    arrived: ['scheduled', 'confirmed', 'in_progress', 'completed'],
     in_progress: ['completed'],
     completed: [],
     cancelled: ['scheduled'],
     no_show: ['scheduled'],
 };
 
-export const CANCELLABLE: AppointmentStatus[] = ['scheduled', 'confirmed'];
-export const EDITABLE: AppointmentStatus[] = ['scheduled', 'confirmed'];
-/** Statuses that describe a visit that happened; the API refuses them more than 30 min before the start. */
-export const NEEDS_STARTED: AppointmentStatus[] = ['in_progress', 'completed', 'no_show'];
+export const CANCELLABLE: AppointmentStatus[] = ['scheduled', 'confirmed', 'arrived'];
+/** Before the visit starts: everything can be edited (F14), and it can be moved. */
+export const EDITABLE: AppointmentStatus[] = ['scheduled', 'confirmed', 'arrived'];
+/** Started or finished: only notes and planned treatments can change. */
+export const NOTES_ONLY: AppointmentStatus[] = ['in_progress', 'completed'];
+/** F14: arrival and the visit may happen any time on the appointment's own day. */
+export const NEEDS_DAY: AppointmentStatus[] = ['arrived', 'in_progress', 'completed'];
+/** A no-show only once the booked time has come. */
+export const NEEDS_STARTED: AppointmentStatus[] = ['no_show'];
 
 export const CANCEL_REASONS = [
     'patient_request',

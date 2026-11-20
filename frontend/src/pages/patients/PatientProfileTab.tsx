@@ -75,7 +75,7 @@ const PatientProfileTab: React.FC<{ patient: Patient }> = ({ patient }) => {
                             </Grid>
                             <Grid item xs={8}>
                                 <Typography variant="body2">
-                                    {formatDate(patient.dateOfBirth)}
+                                    {patient.dateOfBirth ? formatDate(patient.dateOfBirth) : '-'}
                                 </Typography>
                             </Grid>
                             <Grid item xs={4}>
@@ -85,7 +85,7 @@ const PatientProfileTab: React.FC<{ patient: Patient }> = ({ patient }) => {
                             </Grid>
                             <Grid item xs={8}>
                                 <Typography variant="body2">
-                                    {t(`patients.${patient.gender}`)}
+                                    {patient.gender ? t(`patients.${patient.gender}`) : '-'}
                                 </Typography>
                             </Grid>
                             <Grid item xs={4}>

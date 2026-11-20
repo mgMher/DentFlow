@@ -46,7 +46,8 @@
     "typeToSearch": "Type a name or phone to search",
     "none": "None",
     "previous": "Previous",
-    "create": "Create"
+    "create": "Create",
+    "optional": "Optional"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -122,7 +123,8 @@
       "treatment": "{{treatment}} done for {{patient}}",
       "invoice": "Invoice {{number}} issued to {{patient}}, {{amount}}",
       "payment": "Payment {{amount}} from {{patient}}"
-    }
+    },
+    "waitingNow": "Waiting now · {{count}}"
   },
   "patients": {
     "title": "Patients",
@@ -202,7 +204,15 @@
     "confirmStatusChangeFor": "Change the status of {{name}} to “{{status}}”?",
     "cancelUpcomingAppointments": "Cancel these appointments",
     "upcomingAppointments_one": "This patient has {{count}} upcoming appointment.",
-    "upcomingAppointments_other": "This patient has {{count}} upcoming appointments."
+    "upcomingAppointments_other": "This patient has {{count}} upcoming appointments.",
+    "quickAdd": {
+      "title": "New patient",
+      "option": "New patient: “{{text}}”",
+      "hint": "Name and phone are enough; the rest can be added later on the patient's card.",
+      "phoneTaken": "This phone number already belongs to:",
+      "useThis": "Use this patient",
+      "create": "Add and select"
+    }
   },
   "appointments": {
     "title": "Appointments",
@@ -239,7 +249,10 @@
       "confirm": "Confirm",
       "noShow": "Mark as no-show",
       "rebook": "Book again at this time",
-      "start": "Start visit"
+      "start": "Start visit",
+      "arrived": "Patient arrived",
+      "undoArrival": "Undo arrival",
+      "unconfirm": "Mark as not confirmed"
     },
     "bookAnyway": "Book anyway",
     "bookThisDay": "Book on this day",
@@ -303,7 +316,21 @@
     "moveHint": "The dentists involved are notified of the change.",
     "dayOff": "The dentist does not work on this day",
     "freeStarts_one": "Free start times for {{count}} minute — click to use:",
-    "freeStarts_other": "Free start times for {{count}} minutes — click to use:"
+    "freeStarts_other": "Free start times for {{count}} minutes — click to use:",
+    "arrived": "Arrived",
+    "edit": "Edit",
+    "editAppointment": "Edit appointment",
+    "editLocked": "The visit has started: only planned treatments and notes can be changed.",
+    "discardTitle": "Discard changes?",
+    "discardMessage": "What you entered in this form will be lost.",
+    "discard": "Discard",
+    "waitingSince": "Waiting since {{time}}",
+    "bookedFor": "booked for",
+    "visitTimes": "Visit times",
+    "arrivedAt": "Arrived",
+    "startedAt": "Started",
+    "completedAt": "Finished",
+    "keepEditing": "Keep editing"
   },
   "dental": {
     "title": "Dental Records",
@@ -1019,7 +1046,9 @@
     "supportAccessOff": "The clinic has not allowed support access",
     "lastPlatformAdmin": "The last platform admin cannot be removed",
     "clinicAlreadySuspended": "The clinic is already suspended",
-    "clinicNotSuspended": "The clinic is not suspended"
+    "clinicNotSuspended": "The clinic is not suspended",
+    "appointmentNotToday": "This appointment is on a later day",
+    "appointmentLocked": "The visit has started: its time, patient, dentist and room can no longer change"
   },
   "plans": {
     "tab": "Treatment plans",

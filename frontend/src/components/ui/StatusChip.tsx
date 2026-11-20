@@ -13,6 +13,7 @@ export interface StatusChipProps extends Omit<ChipProps, 'label'> {
 const statusColorMap: Record<string, { bg: string; color: string }> = {
     scheduled: { bg: '#EBF4FF', color: '#3182CE' },
     confirmed: { bg: '#F0FFF4', color: '#38A169' },
+    arrived: { bg: '#FAF5FF', color: '#805AD5' },
     in_progress: { bg: '#FFFAF0', color: '#ED8936' },
     completed: { bg: '#E6FFFA', color: '#0B5E6E' },
     cancelled: { bg: '#FFF5F5', color: '#E53E3E' },

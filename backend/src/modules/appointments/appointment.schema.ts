@@ -4,6 +4,8 @@ import { Document, Schema as MongooseSchema, Types } from 'mongoose';
 export enum AppointmentStatus {
     SCHEDULED = 'scheduled',
     CONFIRMED = 'confirmed',
+    /** F14: the patient is in the clinic, waiting. */
+    ARRIVED = 'arrived',
     IN_PROGRESS = 'in_progress',
     COMPLETED = 'completed',
     CANCELLED = 'cancelled',
@@ -117,6 +119,16 @@ export class Appointment {
 
     @Prop({ trim: true, maxlength: 500 })
     cancelNote: string;
+
+    /** F14: when the patient arrived, the visit started and ended (set by the status changes). */
+    @Prop()
+    arrivedAt: Date;
+
+    @Prop()
+    startedAt: Date;
+
+    @Prop()
+    completedAt: Date;
 
     @Prop()
     cancelledAt: Date;

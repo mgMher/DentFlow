@@ -7,7 +7,8 @@ export interface PatientFormData {
     lastName: string;
     patronymic: string;
     dateOfBirth: string;
-    gender: 'male' | 'female' | 'other';
+    /** '' = not given (F14: optional). */
+    gender: 'male' | 'female' | 'other' | '';
     phone: string;
     email: string;
     photo: string | null;
@@ -35,7 +36,7 @@ export const emptyPatientForm: PatientFormData = {
     lastName: '',
     patronymic: '',
     dateOfBirth: '',
-    gender: 'male',
+    gender: '',
     phone: '',
     email: '',
     photo: null,
@@ -65,7 +66,7 @@ export const patientToForm = (patient: Patient): PatientFormData => ({
     lastName: patient.lastName || '',
     patronymic: patient.patronymic || '',
     dateOfBirth: patient.dateOfBirth ? patient.dateOfBirth.substring(0, 10) : '',
-    gender: patient.gender || 'male',
+    gender: patient.gender || '',
     phone: patient.phone || '',
     email: patient.email || '',
     photo: patient.photo || null,
@@ -102,8 +103,9 @@ export const toPatientPayload = (data: PatientFormData) => ({
     firstName: data.firstName.trim(),
     lastName: data.lastName.trim(),
     patronymic: data.patronymic?.trim() || null,
-    dateOfBirth: data.dateOfBirth,
-    gender: data.gender,
+    // F14: both optional; a cleared one is sent as null so the API removes it.
+    dateOfBirth: data.dateOfBirth || null,
+    gender: data.gender || null,
     phone: normalizeArmenianPhone(data.phone),
     email: data.email?.trim() ? data.email.trim().toLowerCase() : null,
     photo: data.photo || null,

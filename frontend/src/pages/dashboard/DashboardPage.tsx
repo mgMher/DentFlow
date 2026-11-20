@@ -36,7 +36,7 @@ import { RootState } from '../../store';
 import { reportsActions } from '../../store/reports';
 import { StatCard, PageHeader } from '../../components/ui';
 import StatusChip from '../../components/ui/StatusChip';
-import { formatCurrency, formatDateTime, getInitials } from '../../utils/formatters';
+import { formatCurrency, formatDateTime, formatTime, getInitials } from '../../utils/formatters';
 import { patientName, staffName } from '../../utils/references';
 import { useHttpState, usePermission } from '../../hooks';
 import { ActivityItem, Appointment, DashboardSummary, Patient } from '../../types';
@@ -109,6 +109,7 @@ const DashboardPage: React.FC = () => {
 
     const loadingFirst = isLoading && !dashboard;
     const upcomingAppointments = dashboard?.upcomingAppointments ?? [];
+    const waitingAppointments = dashboard?.waitingAppointments ?? [];
     const recentActivity = dashboard?.recentActivity ?? [];
     const cards: React.ReactNode[] = dashboard
         ? [
@@ -239,6 +240,37 @@ const DashboardPage: React.FC = () => {
                             }
                         />
                         <CardContent sx={{ pt: 0 }}>
+                            {waitingAppointments.length > 0 && (
+                                <Box sx={{ mb: 2, p: 1.5, borderRadius: 2, bgcolor: 'rgba(128, 90, 213, 0.08)' }}>
+                                    <Typography variant="subtitle2" fontWeight={700} sx={{ color: '#805AD5', mb: 0.5 }}>
+                                        {t('dashboard.waitingNow', { count: waitingAppointments.length })}
+                                    </Typography>
+                                    {waitingAppointments.map((appointment) => (
+                                        <ListItemButton
+                                            key={appointment._id}
+                                            sx={{ px: 1, py: 0.5, borderRadius: 1 }}
+                                            onClick={() => navigate(`/appointments/${appointment._id}`)}
+                                        >
+                                            <ListItemText
+                                                primary={
+                                                    <Typography variant="body2" fontWeight={600}>
+                                                        {patientName(appointment.patientId)}
+                                                    </Typography>
+                                                }
+                                                secondary={[
+                                                    t('appointments.waitingSince', {
+                                                        time: formatTime(appointment.arrivedAt ?? appointment.startTime),
+                                                    }),
+                                                    `${t('appointments.bookedFor')} ${formatTime(appointment.startTime)}`,
+                                                    !dashboard?.ownAppointments && staffName(appointment.dentistId),
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ')}
+                                            />
+                                        </ListItemButton>
+                                    ))}
+                                </Box>
+                            )}
                             {loadingFirst ? (
                                 Array.from({ length: 3 }).map((_, i) => (
                                     <Box key={i} sx={{ mb: 2 }}>

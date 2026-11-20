@@ -94,6 +94,35 @@ export class AuditInterceptor implements NestInterceptor {
         }
     }
 
+    /**
+     * F14: a changed reference (another patient, dentist or chair on an
+     * appointment) is stored as the names, not the ids, so the log reads
+     * "Ani Petrosyan → Hayk Avagyan".
+     */
+    private async nameReferences(changes: FieldChange[]): Promise<FieldChange[]> {
+        const NAMED: Record<string, { model: string; select: string; name: (d: any) => string }> = {
+            patientId: { model: 'Patient', select: 'firstName lastName', name: (d) => `${d.lastName} ${d.firstName}` },
+            dentistId: { model: 'User', select: 'firstName lastName', name: (d) => `${d.lastName} ${d.firstName}` },
+            treatmentRoomId: { model: 'TreatmentRoom', select: 'name', name: (d) => d.name },
+        };
+        const nameOf = async (rule: (typeof NAMED)[string], id: unknown) => {
+            if (typeof id !== 'string' || !Types.ObjectId.isValid(id)) return id;
+            try {
+                const doc = await this.connection.model(rule.model).findById(id).select(rule.select).lean<any>();
+                return doc ? rule.name(doc) : id;
+            } catch {
+                return id;
+            }
+        };
+        return Promise.all(
+            changes.map(async (c) => {
+                const rule = NAMED[c.field];
+                if (!rule || c.masked) return c;
+                return { ...c, from: await nameOf(rule, c.from), to: await nameOf(rule, c.to) };
+            }),
+        );
+    }
+
     private details(event: string, r: AuditRequest, data: any, before: Doc, after: Doc) {
         // A download returns the file itself; name the document instead.
         if (event === 'documents.file') return before ? { title: before.title } : undefined;
@@ -116,7 +145,7 @@ export class AuditInterceptor implements NestInterceptor {
             const b = rule.pick ? rule.pick(before, r) : before;
             const a = rule.pick ? rule.pick(after, r) : after;
             const fields = rule.fields ? rule.fields(r, b, a) : [...Object.keys(r.body), ...(rule.extra ?? [])];
-            changes = diffFields(b, a, fields);
+            changes = await this.nameReferences(diffFields(b, a, fields));
             // A secret sent in the request but stored under another name (sealed): "changed", no value.
             for (const key of Object.keys(r.body)) {
                 if (SECRET.test(key) && r.body[key] != null && !changes.some((c) => c.field === key) && !(b && key in b)) {

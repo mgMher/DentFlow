@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Autocomplete, Box, CircularProgress, TextField, Typography } from '@mui/material';
+import { PersonAdd as PersonAddIcon } from '@mui/icons-material';
 import api from '../../api/axios';
 import { Patient } from '../../types';
 import { patientName } from '../../utils/references';
@@ -21,7 +22,12 @@ interface PatientPickerProps {
     error?: boolean;
     helperText?: React.ReactNode;
     disabled?: boolean;
+    /** F14: offer "+ New patient" at the end of the list; gets what was typed. */
+    onCreateNew?: (typed: string) => void;
 }
+
+/** The "+ New patient" row: never a real patient, never selected. */
+const NEW_PATIENT = { _id: '__new__' } as Patient;
 
 /**
  * Patient selector that searches on the server as you type.
@@ -40,6 +46,7 @@ const PatientPicker: React.FC<PatientPickerProps> = ({
     error,
     helperText,
     disabled,
+    onCreateNew,
 }) => {
     const { t } = useTranslation();
     const [input, setInput] = useState('');
@@ -101,25 +108,40 @@ const PatientPicker: React.FC<PatientPickerProps> = ({
             onOpen={() => setOpen(true)}
             onClose={() => setOpen(false)}
             value={selected}
-            options={options}
+            options={onCreateNew && !loading ? [...options, NEW_PATIENT] : options}
             loading={loading}
             disabled={disabled}
             // The server already filtered by the search text.
             filterOptions={(x) => x}
             isOptionEqualToValue={(a, b) => a._id === b._id}
-            getOptionLabel={(p) => patientName(p)}
+            getOptionLabel={(p) => (p._id === NEW_PATIENT._id ? input : patientName(p))}
             getOptionDisabled={(p) => CLOSED_STATUSES.has(p.status as string)}
             onInputChange={(_, text, reason) => {
                 if (reason === 'input') setInput(text);
                 if (reason === 'clear') setInput('');
             }}
             onChange={(_, patient) => {
+                if (patient?._id === NEW_PATIENT._id) {
+                    setOpen(false);
+                    onCreateNew?.(input);
+                    return;
+                }
                 setSelected(patient);
                 onChange(patient?._id ?? null, patient);
             }}
             noOptionsText={input.trim() ? t('common.noResults') : t('common.typeToSearch')}
             loadingText={t('common.loading')}
-            renderOption={(props, p) => (
+            renderOption={(props, p) =>
+                p._id === NEW_PATIENT._id ? (
+                    <li {...props} key={p._id}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'primary.main', fontWeight: 600 }}>
+                            <PersonAddIcon fontSize="small" />
+                            <Typography variant="body2" fontWeight={600}>
+                                {input.trim() ? t('patients.quickAdd.option', { text: input.trim() }) : t('patients.quickAdd.title')}
+                            </Typography>
+                        </Box>
+                    </li>
+                ) : (
                 <li {...props} key={p._id}>
                     <Box>
                         <Typography variant="body2">{patientName(p)}</Typography>
@@ -130,7 +152,8 @@ const PatientPicker: React.FC<PatientPickerProps> = ({
                         </Typography>
                     </Box>
                 </li>
-            )}
+                )
+            }
             renderInput={(params) => (
                 <TextField
                     {...params}

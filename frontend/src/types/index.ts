@@ -188,8 +188,9 @@ export interface Patient {
     firstName: string;
     lastName: string;
     patronymic?: string;
-    dateOfBirth: string;
-    gender: 'male' | 'female' | 'other';
+    /** F14: optional (a caller booked before we know it). */
+    dateOfBirth?: string;
+    gender?: 'male' | 'female' | 'other';
     phone: string;
     email?: string | null;
     photo?: string | null;
@@ -231,7 +232,7 @@ export interface Insurance {
 }
 
 // Appointment types
-export type AppointmentStatus = 'scheduled' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
+export type AppointmentStatus = 'scheduled' | 'confirmed' | 'arrived' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
 
 export interface Appointment {
     _id: string;
@@ -253,6 +254,10 @@ export interface Appointment {
     cancelNote?: string;
     cancelledAt?: string;
     cancelledBy?: string | UserProfile;
+    /** F14: set by the status changes. */
+    arrivedAt?: string;
+    startedAt?: string;
+    completedAt?: string;
     isRecurring: boolean;
     seriesId?: string;
     color?: string;
@@ -919,7 +924,7 @@ export interface DashboardSummary {
     timezone: string;
     /** Dentists see their own appointments. */
     ownAppointments: boolean;
-    today: { appointments: number; completed: number; noShow: number };
+    today: { appointments: number; completed: number; noShow: number; waiting?: number };
     activePatients: number;
     newPatientsThisMonth: number;
     /** Billing viewers only. */
@@ -927,6 +932,8 @@ export interface DashboardSummary {
     /** Admins only: collected this month. */
     monthRevenue?: { currency: Currency; amount: number };
     upcomingAppointments: Appointment[];
+    /** F14: patients in the clinic now ("arrived"), longest wait first. */
+    waitingAppointments?: Appointment[];
     recentActivity: ActivityItem[];
 }
 

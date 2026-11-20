@@ -25,10 +25,11 @@ import { appointmentsActions } from '../../store/appointments';
 import { staffActions } from '../../store/staff';
 import { scheduleActions } from '../../store/schedule';
 import { useHttpState } from '../../hooks';
-import { PatientPicker } from '../ui';
+import { ConfirmDialog, PatientPicker } from '../ui';
+import QuickPatientDialog from '../patients/QuickPatientDialog';
 import { Appointment, Treatment } from '../../types';
 import { staffRefId } from '../../utils/staff';
-import { localizedTreatmentName } from '../../utils/appointments';
+import { NOTES_ONLY, localizedTreatmentName } from '../../utils/appointments';
 import { formatTime } from '../../utils/formatters';
 import { toLocalDateString } from '../../utils/dates';
 
@@ -50,7 +51,7 @@ interface FormValues {
 interface AppointmentFormDialogProps {
     open: boolean;
     onClose: () => void;
-    /** Reschedule this appointment instead of booking a new one. */
+    /** Edit this appointment instead of booking a new one (F14: the patient too, before the visit starts). */
     appointment?: Appointment | null;
     /** Prefill for a new booking (e.g. the day clicked in the calendar, or the patient page). */
     defaultDate?: string;
@@ -72,7 +73,7 @@ interface SlotsResponse {
 const ref = (value: unknown) => (value && typeof value === 'object' ? (value as { _id: string })._id : (value as string) || '');
 
 /**
- * Book or reschedule an appointment.
+ * Book or edit an appointment.
  *
  * Shows the dentist's free time for the chosen day (from the availability
  * API), takes treatments from the catalogue (so the appointment is linked to
@@ -94,6 +95,8 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
     const { t } = useTranslation();
     const dispatch = useDispatch();
     const isReschedule = !!appointment;
+    /** F14: a started or finished visit keeps its time, patient, dentist and chair. */
+    const notesOnly = !!appointment && NOTES_ONLY.includes(appointment.status);
     const actionType = isReschedule ? 'UPDATE_APPOINTMENT' : 'CREATE_APPOINTMENT';
 
     const dentists = useSelector((state: RootState) => state.staff.dentists);
@@ -108,6 +111,10 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
     const [treatments, setTreatments] = useState<Treatment[]>([]);
     const [slots, setSlots] = useState<SlotsResponse | null>(null);
     const [durationTouched, setDurationTouched] = useState(false);
+    /** Only treatments the user picks change the length — not the ones loaded with an appointment. */
+    const [treatmentsPicked, setTreatmentsPicked] = useState(false);
+    const [quickPatient, setQuickPatient] = useState<string | null>(null);
+    const [confirmDiscard, setConfirmDiscard] = useState(false);
 
     const defaults = useMemo<FormValues>(() => {
         if (appointment) {
@@ -146,14 +153,17 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
         watch,
         setValue,
         getValues,
-        formState: { errors },
+        formState: { errors, isDirty },
     } = useForm<FormValues>({ defaultValues: defaults });
 
     useEffect(() => {
         if (!open) return;
         reset(defaults);
-        // A slot picked on the calendar fixes the length, like a reschedule.
-        setDurationTouched(isReschedule || !!defaultDuration);
+        // F14: the planned treatments set the length (a calendar slot only suggests one), until it is picked by hand.
+        setDurationTouched(false);
+        setTreatmentsPicked(false);
+        setQuickPatient(null);
+        setConfirmDiscard(false);
         single.clearError();
         recurring.clearError();
         dispatch(staffActions.getDentists());
@@ -179,7 +189,7 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
     // Start times where this visit fits: the dentist's hours and blocked time,
     // and the dentist's, chair's and patient's other bookings.
     useEffect(() => {
-        if (!open || !dentistId || !date || !duration) {
+        if (!open || notesOnly || !dentistId || !date || !duration) {
             setSlots(null);
             return;
         }
@@ -199,16 +209,16 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
         return () => {
             cancelled = true;
         };
-    }, [open, dentistId, date, duration, roomId, patientId, appointment]);
+    }, [open, notesOnly, dentistId, date, duration, roomId, patientId, appointment]);
 
     // The planned treatments set the length, until the user picks one by hand.
     useEffect(() => {
-        if (durationTouched || !selectedTreatments.length) return;
+        if (notesOnly || durationTouched || !treatmentsPicked || !selectedTreatments.length) return;
         const total = treatments
             .filter((tr) => selectedTreatments.includes(tr._id))
             .reduce((sum, tr) => sum + (tr.duration || 0), 0);
         if (total > 0) setValue('duration', DURATIONS.find((d) => d >= total) ?? DURATIONS[DURATIONS.length - 1]);
-    }, [selectedTreatments, treatments, durationTouched, setValue]);
+    }, [selectedTreatments, treatments, durationTouched, treatmentsPicked, notesOnly, setValue]);
 
     // Close once the save went through.
     useEffect(() => {
@@ -226,7 +236,23 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
 
     const activeRooms = rooms.filter((r) => r.isActive !== false || r._id === ref(appointment?.treatmentRoomId));
 
+    /** Esc or a click outside: ask before throwing away what was typed. */
+    const requestClose = () => {
+        if (saving) return;
+        if (isDirty) setConfirmDiscard(true);
+        else onClose();
+    };
+
     const submit = (values: FormValues, allowOutsideHours = false) => {
+        if (notesOnly && appointment) {
+            dispatch(
+                appointmentsActions.updateAppointment({
+                    id: appointment._id,
+                    data: { treatmentIds: values.treatmentIds, notes: values.notes.trim() },
+                }),
+            );
+            return;
+        }
         const start = new Date(`${values.date}T${values.startTime}:00`);
         const end = new Date(start.getTime() + values.duration * 60000);
         const base = {
@@ -236,12 +262,19 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
             startTime: start.toISOString(),
             endTime: end.toISOString(),
             treatmentIds: values.treatmentIds,
-            notes: values.notes.trim() || undefined,
+            // Editing: an emptied note is cleared; a new booking just leaves it out.
+            notes: values.notes.trim() || (isReschedule ? '' : undefined),
             ...(allowOutsideHours ? { allowOutsideHours: true } : {}),
         };
 
         if (isReschedule && appointment) {
-            dispatch(appointmentsActions.updateAppointment({ id: appointment._id, data: base }));
+            const patientChanged = values.patientId !== ref(appointment.patientId);
+            dispatch(
+                appointmentsActions.updateAppointment({
+                    id: appointment._id,
+                    data: { ...base, ...(patientChanged ? { patientId: values.patientId } : {}) },
+                }),
+            );
         } else if (values.repeat !== 'none') {
             dispatch(
                 appointmentsActions.createRecurring({
@@ -258,10 +291,16 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
     const today = toLocalDateString();
 
     return (
-        <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
+        <>
+        <Dialog open={open} onClose={requestClose} maxWidth="sm" fullWidth>
             <Box component="form" onSubmit={handleSubmit((v) => submit(v))} noValidate>
-                <DialogTitle>{isReschedule ? t('appointments.reschedule') : t('appointments.newAppointment')}</DialogTitle>
+                <DialogTitle>{isReschedule ? t('appointments.editAppointment') : t('appointments.newAppointment')}</DialogTitle>
                 <DialogContent>
+                    {notesOnly && (
+                        <Alert severity="info" sx={{ mb: 2 }}>
+                            {t('appointments.editLocked')}
+                        </Alert>
+                    )}
                     {error && (
                         <Alert
                             severity={errorCode === 'appointmentOutsideHours' ? 'warning' : 'error'}
@@ -279,24 +318,24 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
                     )}
 
                     <Grid container spacing={2} sx={{ mt: 0 }}>
-                        {!isReschedule && (
-                            <Grid item xs={12}>
-                                <Controller
-                                    name="patientId"
-                                    control={control}
-                                    rules={{ required: t('validation.required') }}
-                                    render={({ field }) => (
-                                        <PatientPicker
-                                            value={field.value || null}
-                                            onChange={(id) => field.onChange(id || '')}
-                                            required
-                                            error={!!errors.patientId}
-                                            helperText={errors.patientId?.message}
-                                        />
-                                    )}
-                                />
-                            </Grid>
-                        )}
+                        <Grid item xs={12}>
+                            <Controller
+                                name="patientId"
+                                control={control}
+                                rules={{ required: t('validation.required') }}
+                                render={({ field }) => (
+                                    <PatientPicker
+                                        value={field.value || null}
+                                        onChange={(id) => field.onChange(id || '')}
+                                        onCreateNew={notesOnly ? undefined : (typed) => setQuickPatient(typed)}
+                                        disabled={notesOnly}
+                                        required
+                                        error={!!errors.patientId}
+                                        helperText={errors.patientId?.message}
+                                    />
+                                )}
+                            />
+                        </Grid>
 
                         <Grid item xs={12} sm={6}>
                             <Controller
@@ -309,6 +348,7 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
                                         select
                                         fullWidth
                                         required
+                                        disabled={notesOnly}
                                         label={t('appointments.dentist')}
                                         error={!!errors.dentistId}
                                         helperText={errors.dentistId?.message}
@@ -327,7 +367,7 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
                                 name="treatmentRoomId"
                                 control={control}
                                 render={({ field }) => (
-                                    <TextField {...field} select fullWidth label={t('appointments.room')}>
+                                    <TextField {...field} select fullWidth disabled={notesOnly} label={t('appointments.room')}>
                                         <MenuItem value="">{t('common.none')}</MenuItem>
                                         {activeRooms.map((r) => (
                                             <MenuItem key={r._id} value={r._id}>
@@ -348,7 +388,10 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
                                         multiple
                                         options={treatments}
                                         value={treatments.filter((tr) => field.value.includes(tr._id))}
-                                        onChange={(_, value) => field.onChange(value.map((tr) => tr._id))}
+                                        onChange={(_, value) => {
+                                            setTreatmentsPicked(true);
+                                            field.onChange(value.map((tr) => tr._id));
+                                        }}
                                         getOptionLabel={(tr) => localizedTreatmentName(tr)}
                                         isOptionEqualToValue={(a, b) => a._id === b._id}
                                         renderOption={(props, tr) => (
@@ -380,6 +423,7 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
                                         type="date"
                                         fullWidth
                                         required
+                                        disabled={notesOnly}
                                         label={t('appointments.date')}
                                         InputLabelProps={{ shrink: true }}
                                         error={!!errors.date}
@@ -399,6 +443,7 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
                                         type="time"
                                         fullWidth
                                         required
+                                        disabled={notesOnly}
                                         label={t('appointments.startTime')}
                                         InputLabelProps={{ shrink: true }}
                                         inputProps={{ step: 300 }}
@@ -415,6 +460,7 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
                                         {...field}
                                         select
                                         fullWidth
+                                        disabled={notesOnly}
                                         label={t('appointments.duration')}
                                         onChange={(e) => {
                                             setDurationTouched(true);
@@ -431,7 +477,7 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
                             />
                         </Grid>
 
-                        {slots && (
+                        {slots && !notesOnly && (
                             <Grid item xs={12}>
                                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
                                     {slots.off
@@ -526,6 +572,29 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
                 </DialogActions>
             </Box>
         </Dialog>
+        <QuickPatientDialog
+            open={quickPatient !== null}
+            initialText={quickPatient ?? ''}
+            onClose={() => setQuickPatient(null)}
+            onDone={(patient) => {
+                setValue('patientId', patient._id, { shouldDirty: true, shouldValidate: true });
+                setQuickPatient(null);
+            }}
+        />
+        <ConfirmDialog
+            open={confirmDiscard}
+            title={t('appointments.discardTitle')}
+            message={t('appointments.discardMessage')}
+            confirmLabel={t('appointments.discard')}
+            cancelLabel={t('appointments.keepEditing')}
+            variant="danger"
+            onConfirm={() => {
+                setConfirmDiscard(false);
+                onClose();
+            }}
+            onCancel={() => setConfirmDiscard(false)}
+        />
+        </>
     );
 };
 

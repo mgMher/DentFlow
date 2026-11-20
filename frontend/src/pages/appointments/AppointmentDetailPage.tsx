@@ -20,7 +20,9 @@ import {
     Cancel as CancelIcon,
     CheckCircle as CompletedIcon,
     DoNotDisturb as NoShowIcon,
-    EditCalendar as RescheduleIcon,
+    Edit as EditIcon,
+    EventSeat as ArrivedIcon,
+    Undo as UndoIcon,
     Event as EventIcon,
     MeetingRoom as RoomIcon,
     Notes as NotesIcon,
@@ -43,7 +45,9 @@ import { patientName, roomName, staffName } from '../../utils/references';
 import {
     CANCELLABLE,
     EDITABLE,
+    NEEDS_DAY,
     NEEDS_STARTED,
+    NOTES_ONLY,
     STATUS_TRANSITIONS,
     appointmentLabel,
     cancelReasonLabel,
@@ -52,10 +56,12 @@ import {
 } from '../../utils/appointments';
 import { AppointmentStatus, Patient, Treatment } from '../../types';
 import AppointmentReminders from '../../components/reminders/AppointmentReminders';
+import { toLocalDateString } from '../../utils/dates';
 
 const STATUS_ICONS: Partial<Record<AppointmentStatus, React.ReactNode>> = {
     scheduled: <RebookIcon />,
     confirmed: <ConfirmIcon />,
+    arrived: <ArrivedIcon />,
     in_progress: <StartIcon />,
     completed: <CompletedIcon />,
     no_show: <NoShowIcon />,
@@ -65,12 +71,21 @@ const STATUS_ICONS: Partial<Record<AppointmentStatus, React.ReactNode>> = {
 const ACTION_KEYS: Partial<Record<AppointmentStatus, string>> = {
     scheduled: 'appointments.actions.rebook',
     confirmed: 'appointments.actions.confirm',
+    arrived: 'appointments.actions.arrived',
     in_progress: 'appointments.actions.start',
     completed: 'appointments.actions.complete',
     no_show: 'appointments.actions.noShow',
 };
 
-const START_GRACE_MS = 30 * 60_000;
+/** Only these ask "are you sure?": a finished visit is final, a no-show is a mark on the patient. */
+const CONFIRM_FIRST: AppointmentStatus[] = ['completed', 'no_show'];
+
+/** The button for going back a step reads as what it does, not as the status name. */
+const actionKey = (from: AppointmentStatus, to: AppointmentStatus) => {
+    if (from === 'arrived' && to === 'confirmed') return 'appointments.actions.undoArrival';
+    if (from === 'confirmed' && to === 'scheduled') return 'appointments.actions.unconfirm';
+    return ACTION_KEYS[to] || statusKey(to);
+};
 
 const InfoRow: React.FC<{ icon: React.ReactNode; label: string; children: React.ReactNode }> = ({ icon, label, children }) => (
     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, py: 1.25 }}>
@@ -123,10 +138,29 @@ const AppointmentDetailPage: React.FC = () => {
 
     const patient = typeof appointment.patientId === 'object' ? (appointment.patientId as Patient) : null;
     const treatments = (appointment.treatmentIds || []).filter((x): x is Treatment => typeof x === 'object' && !!x);
-    const started = new Date(appointment.startTime).getTime() <= Date.now() + START_GRACE_MS;
+    const startMs = new Date(appointment.startTime).getTime();
+    // F14: arrival and the visit any time on its own day; a no-show once the time has come.
+    const dayHasCome = toLocalDateString(new Date(appointment.startTime)) <= toLocalDateString();
     const nextStatuses = STATUS_TRANSITIONS[appointment.status].filter(
-        (s) => (!NEEDS_STARTED.includes(s) || started) && (s !== 'scheduled' || new Date(appointment.startTime) > new Date()),
+        (s) =>
+            (!NEEDS_DAY.includes(s) || dayHasCome) &&
+            (!NEEDS_STARTED.includes(s) || startMs <= Date.now()) &&
+            (s !== 'scheduled' || startMs > Date.now()) &&
+            // Undoing an arrival goes back to "confirmed" only.
+            !(appointment.status === 'arrived' && s === 'scheduled'),
     );
+    const canEdit = EDITABLE.includes(appointment.status) || NOTES_ONLY.includes(appointment.status);
+    const changeStatus = (s: AppointmentStatus) => {
+        if (CONFIRM_FIRST.includes(s)) setPendingStatus(s);
+        else dispatch(appointmentsActions.updateStatus({ id: appointment._id, status: s }));
+    };
+    const visitTimes = (
+        [
+            ['arrivedAt', 'appointments.arrivedAt'],
+            ['startedAt', 'appointments.startedAt'],
+            ['completedAt', 'appointments.completedAt'],
+        ] as const
+    ).filter(([key]) => appointment[key]);
 
     return (
         <Box>
@@ -177,6 +211,11 @@ const AppointmentDetailPage: React.FC = () => {
                         <InfoRow icon={<TimeIcon />} label={t('appointments.duration')}>
                             {t('appointments.minutes', { count: appointment.duration })}
                         </InfoRow>
+                        {visitTimes.length > 0 && (
+                            <InfoRow icon={<ArrivedIcon />} label={t('appointments.visitTimes')}>
+                                {visitTimes.map(([key, label]) => `${t(label)} ${formatTime(appointment[key]!)}`).join(' · ')}
+                            </InfoRow>
+                        )}
                         {appointment.treatmentRoomId && (
                             <InfoRow icon={<RoomIcon />} label={t('appointments.room')}>
                                 {roomName(appointment.treatmentRoomId)}
@@ -223,7 +262,7 @@ const AppointmentDetailPage: React.FC = () => {
                         <Typography variant="h6" gutterBottom>
                             {t('common.actions')}
                         </Typography>
-                        {!canManage || (!nextStatuses.length && !EDITABLE.includes(appointment.status)) ? (
+                        {!canManage || (!nextStatuses.length && !canEdit && !CANCELLABLE.includes(appointment.status)) ? (
                             <Typography variant="body2" color="text.secondary">
                                 {canManage ? t('appointments.noActions') : t('appointments.viewOnly')}
                             </Typography>
@@ -232,17 +271,18 @@ const AppointmentDetailPage: React.FC = () => {
                                 {nextStatuses.map((s) => (
                                     <Button
                                         key={s}
-                                        variant={s === 'completed' ? 'contained' : 'outlined'}
-                                        startIcon={STATUS_ICONS[s]}
+                                        // The next step is the filled button: start a waiting visit, finish a started one.
+                                        variant={s === 'in_progress' || (s === 'completed' && appointment.status === 'in_progress') ? 'contained' : 'outlined'}
+                                        startIcon={appointment.status === 'arrived' && s === 'confirmed' ? <UndoIcon /> : STATUS_ICONS[s]}
                                         disabled={statusChange.loading}
-                                        onClick={() => setPendingStatus(s)}
+                                        onClick={() => changeStatus(s)}
                                     >
-                                        {t(ACTION_KEYS[s] || statusKey(s))}
+                                        {t(actionKey(appointment.status, s))}
                                     </Button>
                                 ))}
-                                {EDITABLE.includes(appointment.status) && (
-                                    <Button variant="outlined" startIcon={<RescheduleIcon />} onClick={() => setRescheduleOpen(true)}>
-                                        {t('appointments.reschedule')}
+                                {canEdit && (
+                                    <Button variant="outlined" startIcon={<EditIcon />} onClick={() => setRescheduleOpen(true)}>
+                                        {t('appointments.edit')}
                                     </Button>
                                 )}
                                 {CANCELLABLE.includes(appointment.status) && (

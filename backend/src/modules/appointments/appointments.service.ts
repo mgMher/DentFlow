@@ -48,23 +48,36 @@ const S = AppointmentStatus;
 /**
  * Allowed status changes. Cancelling goes through PATCH /:id/cancel (it needs
  * a reason). Scheduled → in progress / completed is allowed for walk-ins and
- * visits recorded afterwards.
+ * visits recorded afterwards. F14: "arrived" (waiting in the clinic) can be
+ * undone back to scheduled / confirmed when it was set by mistake.
  */
 const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
-    [S.SCHEDULED]: [S.CONFIRMED, S.IN_PROGRESS, S.COMPLETED, S.NO_SHOW],
-    [S.CONFIRMED]: [S.SCHEDULED, S.IN_PROGRESS, S.COMPLETED, S.NO_SHOW],
+    [S.SCHEDULED]: [S.CONFIRMED, S.ARRIVED, S.IN_PROGRESS, S.COMPLETED, S.NO_SHOW],
+    [S.CONFIRMED]: [S.SCHEDULED, S.ARRIVED, S.IN_PROGRESS, S.COMPLETED, S.NO_SHOW],
+    [S.ARRIVED]: [S.SCHEDULED, S.CONFIRMED, S.IN_PROGRESS, S.COMPLETED],
     [S.IN_PROGRESS]: [S.COMPLETED],
     [S.COMPLETED]: [],
     [S.CANCELLED]: [S.SCHEDULED],
     [S.NO_SHOW]: [S.SCHEDULED],
 };
 
-const EDITABLE_STATUSES = [S.SCHEDULED, S.CONFIRMED];
-const CANCELLABLE_STATUSES = [S.SCHEDULED, S.CONFIRMED];
-/** These describe something that happened, so they can't be set before the visit starts. */
-const NEEDS_STARTED = [S.IN_PROGRESS, S.COMPLETED, S.NO_SHOW];
-/** A patient may be seen a little early. */
-const START_GRACE_MS = 30 * 60_000;
+/** Before the visit starts everything can be edited (F14: the patient too). */
+const EDITABLE_STATUSES = [S.SCHEDULED, S.CONFIRMED, S.ARRIVED];
+/** Started or ended: only notes and planned treatments; time, patient, dentist and chair are locked. */
+const NOTES_ONLY_STATUSES = [S.IN_PROGRESS, S.COMPLETED];
+/** Staff may cancel an arrived patient who left; a patient's own cancellation (Telegram) only an open booking. */
+const CANCELLABLE_STATUSES = [S.SCHEDULED, S.CONFIRMED, S.ARRIVED];
+const PATIENT_CANCELLABLE_STATUSES = [S.SCHEDULED, S.CONFIRMED];
+/** F14: arrival and the visit itself may happen any time on the appointment's own day (early patients). */
+const NEEDS_DAY = [S.ARRIVED, S.IN_PROGRESS, S.COMPLETED];
+/** A no-show can only be recorded once the booked time has come. */
+const NEEDS_STARTED = [S.NO_SHOW];
+/** The timestamp each status records; going back to booked clears them. */
+const STATUS_STAMP: Partial<Record<AppointmentStatus, 'arrivedAt' | 'startedAt' | 'completedAt'>> = {
+    [S.ARRIVED]: 'arrivedAt',
+    [S.IN_PROGRESS]: 'startedAt',
+    [S.COMPLETED]: 'completedAt',
+};
 const MAX_DURATION_MS = 12 * 3_600_000;
 const MAX_SERIES_DAYS = 366;
 const CALENDAR_LIMIT = 2000;
@@ -334,6 +347,9 @@ export class AppointmentsService implements OnModuleInit {
     ): Promise<AppointmentDocument> {
         const existing = await this.findById(clinicId, appointmentId);
 
+        if (NOTES_ONLY_STATUSES.includes(existing.status)) {
+            return this.updateStartedVisit(clinicId, existing, dto);
+        }
         if (!EDITABLE_STATUSES.includes(existing.status)) {
             throw new BadRequestException(
                 errorBody('appointmentNotEditable', `An appointment that is ${existing.status} cannot be edited`),
@@ -344,7 +360,15 @@ export class AppointmentsService implements OnModuleInit {
             dto.startTime ?? existing.startTime.toISOString(),
             dto.endTime ?? existing.endTime.toISOString(),
         );
-        await this.assertRefs(clinicId, { ...dto, treatmentRoomId: dto.treatmentRoomId ?? undefined });
+        const previousPatient = refId(existing.patientId);
+        const patientId = dto.patientId ?? previousPatient;
+        const patientChanged = patientId !== previousPatient;
+        await this.assertRefs(clinicId, {
+            ...dto,
+            // The current patient may have become inactive since booking; only a new one is checked.
+            patientId: patientChanged ? patientId : undefined,
+            treatmentRoomId: dto.treatmentRoomId ?? undefined,
+        });
 
         const dentistId = dto.dentistId ?? refId(existing.dentistId);
         // `null` clears the chair; absent keeps it.
@@ -352,21 +376,25 @@ export class AppointmentsService implements OnModuleInit {
             dto.treatmentRoomId === null
                 ? undefined
                 : dto.treatmentRoomId ?? (existing.treatmentRoomId ? refId(existing.treatmentRoomId) : undefined);
-        const moved =
+        const timeOrDentistChanged =
             startTime.getTime() !== existing.startTime.getTime() ||
             endTime.getTime() !== existing.endTime.getTime() ||
-            dentistId !== refId(existing.dentistId) ||
+            dentistId !== refId(existing.dentistId);
+        const moved =
+            patientChanged ||
+            timeOrDentistChanged ||
             treatmentRoomId !== (existing.treatmentRoomId ? refId(existing.treatmentRoomId) : undefined);
 
         if (moved) {
             await this.assertBookable(clinicId, {
                 dentistId,
-                patientId: refId(existing.patientId),
+                patientId,
                 treatmentRoomId,
                 startTime,
                 endTime,
                 excludeId: existing._id,
-                allowOutsideHours: dto.allowOutsideHours,
+                // Another patient or chair at the same time doesn't re-ask about the dentist's hours.
+                allowOutsideHours: dto.allowOutsideHours || !timeOrDentistChanged,
             });
         }
 
@@ -375,6 +403,7 @@ export class AppointmentsService implements OnModuleInit {
             endTime,
             duration: Math.round((endTime.getTime() - startTime.getTime()) / 60000),
             dentistId: oid(dentistId),
+            patientId: oid(patientId),
         };
         if (dto.treatmentRoomId !== undefined) set.treatmentRoomId = dto.treatmentRoomId ? oid(dto.treatmentRoomId) : null;
         if (dto.title !== undefined) set.title = dto.title;
@@ -394,6 +423,7 @@ export class AppointmentsService implements OnModuleInit {
                 startTime: existing.startTime,
                 endTime: existing.endTime,
                 dentistId: oid(refId(existing.dentistId)),
+                patientId: oid(previousPatient),
             },
             { $set: set },
         );
@@ -404,7 +434,7 @@ export class AppointmentsService implements OnModuleInit {
             await this.assertKeptSlot(
                 clinicId,
                 existing._id,
-                { startTime, endTime, dentistId: oid(dentistId) },
+                { startTime, endTime, dentistId: oid(dentistId), patientId: oid(patientId) },
                 set,
                 (before ?? {}) as Record<string, unknown>,
             );
@@ -424,6 +454,49 @@ export class AppointmentsService implements OnModuleInit {
             );
         }
         return updated;
+    }
+
+    /**
+     * F14: a visit that has started or ended keeps its time, patient, dentist
+     * and chair (they are what happened); notes and planned treatments may
+     * still change. Sending the unchanged values is fine — the edit form sends
+     * the whole appointment.
+     */
+    private async updateStartedVisit(clinicId: string, existing: AppointmentDocument, dto: UpdateAppointmentDto) {
+        const locked: string[] = [];
+        const differs = (sent: string | undefined, current: Date) =>
+            sent !== undefined && new Date(sent).getTime() !== current.getTime();
+        if (dto.patientId !== undefined && dto.patientId !== refId(existing.patientId)) locked.push('patientId');
+        if (dto.dentistId !== undefined && dto.dentistId !== refId(existing.dentistId)) locked.push('dentistId');
+        if (differs(dto.startTime, existing.startTime)) locked.push('startTime');
+        if (differs(dto.endTime, existing.endTime)) locked.push('endTime');
+        if (dto.treatmentRoomId !== undefined) {
+            const current = existing.treatmentRoomId ? refId(existing.treatmentRoomId) : null;
+            if ((dto.treatmentRoomId ?? null) !== current) locked.push('treatmentRoomId');
+        }
+        if (locked.length) {
+            throw new BadRequestException(
+                errorBody('appointmentLocked', `Once a visit has started only notes and planned treatments can change (${locked.join(', ')})`),
+            );
+        }
+        if (dto.treatmentIds?.length) await this.clinicRefs.assertTreatments(clinicId, dto.treatmentIds);
+
+        const set: Record<string, unknown> = {};
+        if (dto.title !== undefined) set.title = dto.title;
+        if (dto.treatmentType !== undefined) set.treatmentType = dto.treatmentType;
+        if (dto.treatmentIds !== undefined) set.treatmentIds = dto.treatmentIds.map(oid);
+        if (dto.notes !== undefined) set.notes = dto.notes;
+        if (dto.color !== undefined) set.color = dto.color;
+        if (!Object.keys(set).length) return existing;
+
+        const written = await this.appointmentModel.updateOne(
+            { _id: existing._id, clinicId: oid(clinicId), status: existing.status },
+            { $set: set },
+        );
+        if (!written.matchedCount) {
+            throw new ConflictException(errorBody('appointmentChanged', 'The appointment was changed by someone else; reload'));
+        }
+        return this.findById(clinicId, existing._id);
     }
 
     /**
@@ -451,7 +524,13 @@ export class AppointmentsService implements OnModuleInit {
                 errorBody('invalidStatusTransition', `Cannot change an appointment from ${from} to ${status}`),
             );
         }
-        if (NEEDS_STARTED.includes(status) && appointment.startTime.getTime() > Date.now() + START_GRACE_MS) {
+        if (NEEDS_DAY.includes(status)) {
+            const today = clinicToday(await this.clinicRefs.timezoneOf(oid(clinicId)));
+            if (appointment.startTime.getTime() >= today.end.getTime()) {
+                throw new BadRequestException(errorBody('appointmentNotToday', 'This appointment is on a later day'));
+            }
+        }
+        if (NEEDS_STARTED.includes(status) && appointment.startTime.getTime() > Date.now()) {
             throw new BadRequestException(
                 errorBody('appointmentNotStarted', 'This appointment has not started yet'),
             );
@@ -472,16 +551,20 @@ export class AppointmentsService implements OnModuleInit {
             });
         }
 
+        const $set: Record<string, unknown> = { status };
+        const stamp = STATUS_STAMP[status];
+        if (stamp) $set[stamp] = new Date();
+        const $unset: Record<string, 1> = {};
+        if (status === AppointmentStatus.SCHEDULED) Object.assign($unset, { cancelReason: 1, cancelNote: 1, cancelledAt: 1, cancelledBy: 1 });
+        // Back to booked (an "arrived" set by mistake, a restored cancellation): it hasn't happened.
+        if (status === AppointmentStatus.SCHEDULED || status === AppointmentStatus.CONFIRMED) {
+            Object.assign($unset, { arrivedAt: 1, startedAt: 1, completedAt: 1 });
+        }
         // Conditional on the status we validated against, so two people
         // clicking different buttons at once cannot both win.
         const updated = await this.appointmentModel.updateOne(
             { _id: appointment._id, clinicId: oid(clinicId), status: from },
-            {
-                $set: { status },
-                ...(status === AppointmentStatus.SCHEDULED
-                    ? { $unset: { cancelReason: 1, cancelNote: 1, cancelledAt: 1, cancelledBy: 1 } }
-                    : {}),
-            },
+            { $set, ...(Object.keys($unset).length ? { $unset } : {}) },
         );
         if (!updated.modifiedCount) {
             throw new ConflictException(errorBody('appointmentChanged', 'The appointment was changed by someone else; reload'));
@@ -526,8 +609,9 @@ export class AppointmentsService implements OnModuleInit {
         userId?: string,
     ): Promise<AppointmentDocument & { cancelledCount?: number }> {
         const appointment = await this.findById(clinicId, appointmentId);
+        const cancellable = userId ? CANCELLABLE_STATUSES : PATIENT_CANCELLABLE_STATUSES;
 
-        if (!CANCELLABLE_STATUSES.includes(appointment.status)) {
+        if (!cancellable.includes(appointment.status)) {
             throw new BadRequestException(
                 errorBody('appointmentNotCancellable', `An appointment that is ${appointment.status} cannot be cancelled`),
             );
@@ -539,9 +623,9 @@ export class AppointmentsService implements OnModuleInit {
                       clinicId: oid(clinicId),
                       seriesId: appointment.seriesId,
                       startTime: { $gte: appointment.startTime },
-                      status: { $in: CANCELLABLE_STATUSES },
+                      status: { $in: PATIENT_CANCELLABLE_STATUSES },
                   }
-                : { _id: appointment._id, clinicId: oid(clinicId), status: { $in: CANCELLABLE_STATUSES } };
+                : { _id: appointment._id, clinicId: oid(clinicId), status: { $in: cancellable } };
 
         const result = await this.appointmentModel.updateMany(filter, {
             $set: {

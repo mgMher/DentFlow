@@ -130,7 +130,7 @@ export class PatientsService implements OnModuleInit {
         dto: CreatePatientDto,
         userId?: Types.ObjectId,
     ): Promise<PatientDocument> {
-        this.assertValidDateOfBirth(dto.dateOfBirth);
+        if (dto.dateOfBirth) this.assertValidDateOfBirth(dto.dateOfBirth);
 
         // On create, `null` just means "not provided" — don't persist empty values.
         const source = dto as unknown as Record<string, unknown>;

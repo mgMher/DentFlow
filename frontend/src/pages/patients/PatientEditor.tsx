@@ -192,14 +192,12 @@ const PatientEditor: React.FC<PatientFormProps> = ({
                                     name="dateOfBirth"
                                     control={control}
                                     rules={{
-                                        required: t('validation.required'),
                                         validate: (value) =>
                                             !value || value <= today || t('validation.futureDate'),
                                     }}
                                     render={({ field }) => (
                                         <TextField
                                             {...field}
-                                            required
                                             fullWidth
                                             size="small"
                                             label={t('patients.dateOfBirth')}
@@ -266,10 +264,9 @@ const PatientEditor: React.FC<PatientFormProps> = ({
                                 <Controller
                                     name="gender"
                                     control={control}
-                                    rules={{ required: t('validation.required') }}
                                     render={({ field }) => (
                                         <FormControl error={!!errors.gender}>
-                                            <FormLabel required>{t('patients.gender')}</FormLabel>
+                                            <FormLabel>{t('patients.gender')}</FormLabel>
                                             <RadioGroup row {...field}>
                                                 <FormControlLabel
                                                     value="male"
