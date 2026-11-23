@@ -51,7 +51,7 @@ import {
 import { StatusChip } from '../ui';
 import ToothGlyph from './ToothGlyph';
 import ToothStatusChip from './ToothStatusChip';
-import TreatmentEntryForm from './TreatmentEntryForm';
+import TreatmentEntryForm, { VisitContext } from './TreatmentEntryForm';
 import ToothDocuments from '../documents/ToothDocuments';
 
 const EDITOR_SIZE = 120;
@@ -139,6 +139,8 @@ interface ToothDrawerProps {
     onClose: () => void;
     /** F12: on a mixed chart, record that a permanent tooth erupted (or undo it). */
     mixed?: { onChart: Set<number>; busy: boolean; error?: string | null; onErupt: (permanent: number, undo: boolean) => void };
+    /** F15: opened from a visit — treatments recorded here belong to it. */
+    visit?: VisitContext;
 }
 
 /**
@@ -146,7 +148,7 @@ interface ToothDrawerProps {
  * to record a treatment on it, and its timeline — every change with who made
  * it, and the treatments done or planned on it.
  */
-const ToothDrawer: React.FC<ToothDrawerProps> = ({ patientId, toothNumber, tooth, canEdit, onClose, mixed }) => {
+const ToothDrawer: React.FC<ToothDrawerProps> = ({ patientId, toothNumber, tooth, canEdit, onClose, mixed, visit }) => {
     const { t } = useTranslation();
     const dispatch = useDispatch();
     const storedHistory = useSelector((state: RootState) => state.dentalRecords.toothHistory);
@@ -355,6 +357,7 @@ const ToothDrawer: React.FC<ToothDrawerProps> = ({ patientId, toothNumber, tooth
                                 .filter((s) => s.status === 'decayed')
                                 .map((s) => s.surface)}
                             onSaved={() => setFormOpen(false)}
+                            visit={visit}
                         />
                     </AccordionDetails>
                 </Accordion>

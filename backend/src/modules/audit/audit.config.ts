@@ -18,6 +18,9 @@ export const AUDIT_AREAS: Record<string, string | null> = {
     FiscalController: 'billing',
     DocumentsController: 'documents',
     PerioController: 'perio',
+    // F15: the visit panel's note and finish; note templates are settings.
+    VisitsController: 'visits',
+    NoteTemplatesController: 'settings',
     UsersController: 'staff',
     ClinicsController: 'clinic',
     TreatmentsController: 'catalog',
@@ -180,6 +183,11 @@ export const DIFF_RULES: Record<string, DiffRule> = {
     'platform.suspend': { model: 'Clinic', filter: platformClinic, fields: only('isActive', 'suspendReason') },
     'platform.reactivate': { model: 'Clinic', filter: platformClinic, fields: only('isActive') },
 
+    'visits.saveNote': {
+        model: 'VisitNote',
+        filter: (r) => (oid(r.params.appointmentId) ? { appointmentId: oid(r.params.appointmentId), clinicId: r.clinicId } : null),
+    },
+    'settings.updateNoteTemplate': { model: 'NoteTemplate', filter: byId() },
     'perio.update': { model: 'PerioExam', filter: byId(), extra: [] },
     'perio.saveTooth': { model: 'PerioExam', filter: byId(), pick: perioTooth, fields: allKeys },
     'perio.remove': { model: 'PerioExam', filter: byId(), fields: only() },

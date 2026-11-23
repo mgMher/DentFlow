@@ -874,6 +874,30 @@ Reception, two dentists, two chairs; an appointment later today, one on a later 
 | AE-16 | Fewer confirmations | Confirm / Arrived / Start | Done at once; only "Mark completed" and "No-show" ask first | PASS (browser) |
 | AE-17 | Button wording | Confirmed appointment | "Mark as not confirmed" instead of the old "Book again at this time" | PASS (browser) |
 
+## 37. F15 — visit panel
+
+A dentist, reception, an assistant and an admin; a patient with an allergy, a condition and a medication, an appointment today with a booked filling, an accepted plan with a sealant on 46.
+
+| ID | What to test | Steps | Expected | Status |
+|---|---|---|---|---|
+| VP-01 | Panel from the calendar | Click the appointment (day grid, month cell, list row) | Panel on the right; calendar stays; "Open as page" opens the same content as a page | PASS (browser) |
+| VP-02 | Alerts | Header | Red "Allergy: Lidocaine", condition and medication chips; balance for money viewers only | PASS (browser + e2e) |
+| VP-03 | Booked treatment | "Record" on the booked filling | Form with filling, visit dentist and day, price; tooth 36 + surfaces; recorded in the visit; leaves "Could be done today" | PASS (browser + e2e) |
+| VP-04 | Plan item | "Done" on the sealant 46 | Moves to "work done in this visit", linked to the visit | PASS (browser + e2e) |
+| VP-05 | Draft plan | Item of a draft plan | Not offered | PASS (e2e) |
+| VP-06 | Chart in the panel | Chart tab; open a tooth | 36 shows filled; tooth drawer over the panel; work recorded there joins the visit | PASS (browser) |
+| VP-07 | Clinical note | Fill the five parts; Save | "Saved hh:mm · name"; patient history shows old → new text; reception cannot write (403); assistant can | PASS (browser + e2e) |
+| VP-08 | Unsaved note | Close the panel before saving | "Discard changes?" with Keep editing | PASS (browser) |
+| VP-09 | Templates | Save as template; From template; Manage | Own template listed under "My templates"; dentist can't make clinic ones; other dentists don't see it; only owner / admin change it | PASS (browser + e2e) |
+| VP-10 | Finish as dentist | Finish visit with "Prepare a draft invoice" | Visit completed; draft INV with "Filling (36)" and the sealant, total 28,000; reception finds it in Drafts and issues it | PASS (browser + e2e) |
+| VP-11 | Finish as reception | Finish with "Create invoice now" | Issued; "Open invoice and take payment"; second finish → nothing to bill | PASS (e2e) |
+| VP-12 | Finish without invoice | Untick | Completed; work stays unbilled; "Bill the work" offered later | PASS (e2e) |
+| VP-13 | Book next | After finishing | Booking form with the same patient and dentist | PASS (browser) |
+| VP-14 | Not held | Cancelled visit | No work or note ("This visit did not take place"); API `visitNotHeld` | PASS (e2e) |
+| VP-15 | Later day | Finish a visit tomorrow | Refused (`appointmentNotToday`); assistants can't finish (403) | PASS (e2e) |
+| VP-16 | Print | Print visit record | Own window: clinic, patient, date, dentist, note, work, signatures | Not walked (print window) |
+| VP-17 | Phone | 375 px | Panel full width; tabs scroll | PASS (browser) |
+
 ---
 
 ## Known gaps (not bugs — not yet built)

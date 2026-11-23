@@ -1048,7 +1048,11 @@
     "clinicAlreadySuspended": "The clinic is already suspended",
     "clinicNotSuspended": "The clinic is not suspended",
     "appointmentNotToday": "This appointment is on a later day",
-    "appointmentLocked": "The visit has started: its time, patient, dentist and room can no longer change"
+    "appointmentLocked": "The visit has started: its time, patient, dentist and room can no longer change",
+    "visitNotHeld": "A cancelled or missed visit has no clinical note",
+    "templateAdminsOnly": "Only admins make clinic templates; save it as your own",
+    "templateNotYours": "Only its owner (or an admin, for clinic templates) can change it",
+    "templateNotFound": "Template not found"
   },
   "plans": {
     "tab": "Treatment plans",
@@ -1500,7 +1504,10 @@
       "settings": {
         "createTemplate": "Added a message template",
         "updateTemplate": "Changed a message template",
-        "deleteTemplate": "Deleted a message template"
+        "deleteTemplate": "Deleted a message template",
+        "createNoteTemplate": "Added a note template",
+        "updateNoteTemplate": "Changed a note template",
+        "removeNoteTemplate": "Removed a note template"
       },
       "catalog": {
         "create": "Added a treatment to the catalogue",
@@ -1542,6 +1549,10 @@
         "startSupport": "Opened a read-only support view",
         "addAdmin": "Added a platform admin",
         "removeAdmin": "Removed a platform admin"
+      },
+      "visits": {
+        "saveNote": "Wrote the clinical note",
+        "finish": "Finished the visit"
       }
     },
     "areas": {
@@ -1563,7 +1574,8 @@
       "platform": "DentFlow (platform)",
       "support": "DentFlow support",
       "reports": "Reports",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "visits": "Visits"
     },
     "fields": {
       "firstName": "First name",
@@ -1669,7 +1681,11 @@
       "expiresAt": "Last day",
       "suspendReason": "Reason",
       "supportAccessUntil": "Support access until",
-      "section": "Screen"
+      "section": "Screen",
+      "complaint": "Complaint",
+      "findings": "Examination findings",
+      "diagnosis": "Diagnosis",
+      "recommendations": "Recommendations"
     },
     "reasons": {
       "wrongPassword": "Wrong password",
@@ -2041,5 +2057,71 @@
     "allowFor_one": "Allow for {{count}} hour",
     "allowFor_other": "Allow for {{count}} hours",
     "clinicAllows": "The clinic allows support to view it (read-only) until {{time}}."
+  },
+  "visit": {
+    "title": "Visit",
+    "tabs": {
+      "visit": "Visit",
+      "chart": "Dental chart",
+      "note": "Clinical note"
+    },
+    "age_one": "{{count}} year",
+    "age_other": "{{count}} years",
+    "allergy": "Allergy: {{name}}",
+    "owes": "Owes {{amount}}",
+    "prepaid": "Prepaid {{amount}}",
+    "billWork": "Bill the work",
+    "workToday": "Work done in this visit",
+    "addWork": "Add work",
+    "noWorkYet": "Nothing recorded for this visit yet. Record work here or on the dental chart.",
+    "alreadyBilled": "billed",
+    "couldDoToday": "Could be done today",
+    "bookedForVisit": "Booked for this visit",
+    "record": "Record",
+    "fromPlan": "Plan",
+    "plannedOnChart": "Planned on the chart",
+    "markDone": "Done",
+    "invoices": "Invoices",
+    "notHeld": "This visit did not take place.",
+    "popupBlocked": "The browser blocked the print window; allow pop-ups for this site.",
+    "finish": "Finish visit",
+    "finished": "Visit finished",
+    "finishTitle": "Finish the visit",
+    "draftCreated": "Draft invoice {{number}} is ready for reception.",
+    "invoiceCreated": "Invoice {{number}} issued.",
+    "openInvoicePay": "Open invoice and take payment",
+    "openInvoice": "Open invoice",
+    "toBill": "To bill",
+    "createInvoice": "Create invoice now",
+    "createInvoiceHint": "Issued with the work above; you can take payment right after.",
+    "createDraft": "Prepare a draft invoice for reception",
+    "createDraftHint": "Reception checks it, issues it and takes payment.",
+    "bookNext": "Book next visit",
+    "openAsPage": "Open as page",
+    "unsavedNote": "The clinical note has unsaved changes.",
+    "noteSaved": "Note saved",
+    "templateSaved": "Template saved",
+    "fromTemplate": "From template",
+    "saveAsTemplate": "Save as template",
+    "printRecord": "Print visit record",
+    "noTemplates": "No templates yet",
+    "myTemplates": "My templates",
+    "clinicTemplates": "Clinic templates",
+    "manageTemplates": "Manage templates…",
+    "note": {
+      "complaint": "Complaint",
+      "findings": "Examination findings",
+      "diagnosis": "Diagnosis",
+      "treatment": "Treatment done",
+      "recommendations": "Recommendations"
+    },
+    "lastSaved": "Saved {{time}} · {{name}}",
+    "saveNote": "Save note",
+    "templateName": "Template name",
+    "forMe": "Only for me",
+    "forClinic": "For the whole clinic",
+    "recordTitle": "Visit record",
+    "dentistSignature": "Dentist signature",
+    "patientSignature": "Patient signature"
   }
 }

@@ -1064,7 +1064,11 @@
     "clinicAlreadySuspended": "Клиника уже приостановлена",
     "clinicNotSuspended": "Клиника не приостановлена",
     "appointmentNotToday": "Этот приём назначен на более поздний день",
-    "appointmentLocked": "Приём уже начался: время, пациента, врача и кабинет изменить нельзя"
+    "appointmentLocked": "Приём уже начался: время, пациента, врача и кабинет изменить нельзя",
+    "visitNotHeld": "У отменённого или пропущенного визита нет записи врача",
+    "templateAdminsOnly": "Шаблоны клиники создают только администраторы; сохраните как свой",
+    "templateNotYours": "Изменить может только владелец (шаблон клиники — администратор)",
+    "templateNotFound": "Шаблон не найден"
   },
   "plans": {
     "tab": "Планы лечения",
@@ -1530,7 +1534,10 @@
       "settings": {
         "createTemplate": "Добавил(а) шаблон сообщения",
         "updateTemplate": "Изменил(а) шаблон сообщения",
-        "deleteTemplate": "Удалил(а) шаблон сообщения"
+        "deleteTemplate": "Удалил(а) шаблон сообщения",
+        "createNoteTemplate": "Добавил(а) шаблон записи",
+        "updateNoteTemplate": "Изменил(а) шаблон записи",
+        "removeNoteTemplate": "Удалил(а) шаблон записи"
       },
       "catalog": {
         "create": "Добавил(а) услугу в каталог",
@@ -1572,6 +1579,10 @@
         "startSupport": "Открыл(а) просмотр от имени поддержки",
         "addAdmin": "Добавил(а) администратора платформы",
         "removeAdmin": "Удалил(а) администратора платформы"
+      },
+      "visits": {
+        "saveNote": "Заполнил(а) запись врача",
+        "finish": "Завершил(а) визит"
       }
     },
     "areas": {
@@ -1593,7 +1604,8 @@
       "platform": "DentFlow (платформа)",
       "support": "Поддержка DentFlow",
       "reports": "Отчёты",
-      "audit": "Журнал действий"
+      "audit": "Журнал действий",
+      "visits": "Визиты"
     },
     "fields": {
       "firstName": "Имя",
@@ -1699,7 +1711,11 @@
       "expiresAt": "Последний день",
       "suspendReason": "Причина",
       "supportAccessUntil": "Доступ поддержки до",
-      "section": "Экран"
+      "section": "Экран",
+      "complaint": "Жалобы",
+      "findings": "Данные осмотра",
+      "diagnosis": "Диагноз",
+      "recommendations": "Рекомендации"
     },
     "reasons": {
       "wrongPassword": "Неверный пароль",
@@ -2083,5 +2099,73 @@
     "allowFor_many": "Разрешить на {{count}} часов",
     "allowFor_other": "Разрешить на {{count}} часа",
     "clinicAllows": "Клиника разрешила поддержке просмотр (только чтение) до {{time}}."
+  },
+  "visit": {
+    "title": "Визит",
+    "tabs": {
+      "visit": "Визит",
+      "chart": "Зубная карта",
+      "note": "Запись врача"
+    },
+    "age_one": "{{count}} год",
+    "age_other": "{{count}} лет",
+    "allergy": "Аллергия: {{name}}",
+    "owes": "Долг {{amount}}",
+    "prepaid": "Аванс {{amount}}",
+    "billWork": "Выставить счёт",
+    "workToday": "Сделано за этот визит",
+    "addWork": "Добавить работу",
+    "noWorkYet": "Для этого визита пока ничего не записано. Запишите работу здесь или на зубной карте.",
+    "alreadyBilled": "в счёте",
+    "couldDoToday": "Можно сделать сегодня",
+    "bookedForVisit": "Запланировано на этот визит",
+    "record": "Записать",
+    "fromPlan": "План",
+    "plannedOnChart": "Запланировано на карте",
+    "markDone": "Сделано",
+    "invoices": "Счета",
+    "notHeld": "Этот визит не состоялся.",
+    "popupBlocked": "Браузер заблокировал окно печати; разрешите всплывающие окна.",
+    "finish": "Завершить визит",
+    "finished": "Визит завершён",
+    "finishTitle": "Завершение визита",
+    "draftCreated": "Черновик счёта {{number}} готов для регистратуры.",
+    "invoiceCreated": "Счёт {{number}} выставлен.",
+    "openInvoicePay": "Открыть счёт и принять оплату",
+    "openInvoice": "Открыть счёт",
+    "toBill": "К оплате",
+    "createInvoice": "Выставить счёт сейчас",
+    "createInvoiceHint": "Будет выставлен с работами выше; оплату можно принять сразу.",
+    "createDraft": "Подготовить черновик счёта для регистратуры",
+    "createDraftHint": "Регистратура проверит, выставит и примет оплату.",
+    "bookNext": "Записать на следующий визит",
+    "openAsPage": "Открыть страницей",
+    "unsavedNote": "В записи врача есть несохранённые изменения.",
+    "noteSaved": "Запись сохранена",
+    "templateSaved": "Шаблон сохранён",
+    "fromTemplate": "Из шаблона",
+    "saveAsTemplate": "Сохранить как шаблон",
+    "printRecord": "Печать записи визита",
+    "noTemplates": "Шаблонов пока нет",
+    "myTemplates": "Мои шаблоны",
+    "clinicTemplates": "Шаблоны клиники",
+    "manageTemplates": "Управление шаблонами…",
+    "note": {
+      "complaint": "Жалобы",
+      "findings": "Данные осмотра",
+      "diagnosis": "Диагноз",
+      "treatment": "Проведённое лечение",
+      "recommendations": "Рекомендации"
+    },
+    "lastSaved": "Сохранено {{time}} · {{name}}",
+    "saveNote": "Сохранить запись",
+    "templateName": "Название шаблона",
+    "forMe": "Только для меня",
+    "forClinic": "Для всей клиники",
+    "recordTitle": "Запись о визите",
+    "dentistSignature": "Подпись врача",
+    "patientSignature": "Подпись пациента",
+    "age_few": "{{count}} года",
+    "age_many": "{{count}} лет"
   }
 }

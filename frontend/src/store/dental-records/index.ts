@@ -56,6 +56,8 @@ export interface NewTreatmentEntry {
     notes?: string;
     cost?: number;
     currency?: string;
+    /** F15: the visit it was done in. */
+    appointmentId?: string;
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────

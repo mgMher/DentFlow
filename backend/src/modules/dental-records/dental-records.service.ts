@@ -623,6 +623,10 @@ export class DentalRecordsService implements OnModuleInit {
         userId: Types.ObjectId,
         dto: CompleteTreatmentEntryDto,
     ) {
+        await Promise.all([
+            dto.appointmentId && this.clinicRefs.assertAppointment(clinicId, dto.appointmentId, patientId),
+            dto.dentistId && this.clinicRefs.assertDentist(clinicId, dto.dentistId),
+        ]);
         const now = new Date();
         const entry = await this.treatmentEntryModel.findOneAndUpdate(
             { _id: entryId, clinicId, patientId, status: TreatmentEntryStatus.PLANNED, voidedAt: null },
@@ -632,6 +636,9 @@ export class DentalRecordsService implements OnModuleInit {
                     date: dto.date ? new Date(dto.date) : now,
                     completedAt: now,
                     completedBy: userId,
+                    // F15: done during a visit — linked to it (and billed with it), by whoever did it.
+                    ...(dto.appointmentId ? { appointmentId: new Types.ObjectId(dto.appointmentId) } : {}),
+                    ...(dto.dentistId ? { dentistId: new Types.ObjectId(dto.dentistId) } : {}),
                 },
             },
             { new: true },

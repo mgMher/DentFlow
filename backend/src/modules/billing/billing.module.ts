@@ -28,6 +28,6 @@ import { FiscalService } from './fiscal.service';
     ],
     controllers: [BillingController, AccountController, CashController, FiscalController],
     providers: [BillingService, AccountService, CashService, FiscalService],
-    exports: [BillingService],
+    exports: [BillingService, AccountService],
 })
 export class BillingModule {}

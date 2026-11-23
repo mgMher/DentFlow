@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
     Box,
@@ -40,6 +39,7 @@ import { EmptyState, LoadingSpinner, PageHeader, StatusChip } from '../../compon
 import AppointmentFormDialog from '../../components/appointments/AppointmentFormDialog';
 import ScheduleView, { ScheduleMode, ScheduleMove, ScheduleSlot } from '../../components/appointments/ScheduleView';
 import MoveAppointmentDialog from '../../components/appointments/MoveAppointmentDialog';
+import VisitPanel from '../../components/visits/VisitPanel';
 import { usePermission } from '../../hooks';
 import { formatDate, formatTime } from '../../utils/formatters';
 import { patientName, staffName } from '../../utils/references';
@@ -81,7 +81,6 @@ const monthRange = (month: Date) => ({
 
 const AppointmentsPage: React.FC = () => {
     const { t, i18n } = useTranslation();
-    const navigate = useNavigate();
     const dispatch = useDispatch();
     const can = usePermission();
     const canBook = can('manageAppointments');
@@ -142,15 +141,19 @@ const AppointmentsPage: React.FC = () => {
         dispatch(scheduleActions.getRooms());
     }, [dispatch]);
 
+    // F15: the visit opens as a side panel over the calendar.
+    const [panelId, setPanelId] = useState<string | null>(null);
+    const [reloadKey, setReloadKey] = useState(0);
+
     useEffect(() => {
         dispatch(appointmentsActions.getCalendar(filters));
-    }, [dispatch, filters]);
+    }, [dispatch, filters, reloadKey]);
 
     useEffect(() => {
         if (view === 'list') {
             dispatch(appointmentsActions.getAppointments({ ...filters, page: page + 1, limit: rowsPerPage }));
         }
-    }, [dispatch, filters, view, page, rowsPerPage]);
+    }, [dispatch, filters, view, page, rowsPerPage, reloadKey]);
 
     useEffect(() => setPage(0), [filters]);
 
@@ -245,7 +248,7 @@ const AppointmentsPage: React.FC = () => {
                                         key={appt._id}
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            navigate(`/appointments/${appt._id}`);
+                                            setPanelId(appt._id);
                                         }}
                                         sx={{
                                             mt: 0.25,
@@ -293,7 +296,7 @@ const AppointmentsPage: React.FC = () => {
                 </TableHead>
                 <TableBody>
                     {items.map((appt) => (
-                        <TableRow key={appt._id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/appointments/${appt._id}`)}>
+                        <TableRow key={appt._id} hover sx={{ cursor: 'pointer' }} onClick={() => setPanelId(appt._id)}>
                             <TableCell sx={{ whiteSpace: 'nowrap' }}>
                                 {showDate && `${formatDate(appt.startTime)} `}
                                 {formatTime(appt.startTime)}–{formatTime(appt.endTime)}
@@ -434,6 +437,7 @@ const AppointmentsPage: React.FC = () => {
                     canEdit={canBook}
                     onMove={setMove}
                     onSelectSlot={setSlot}
+                    onOpenAppointment={setPanelId}
                 />
             ) : view === 'month' ? (
                 <>
@@ -493,6 +497,7 @@ const AppointmentsPage: React.FC = () => {
                 onClose={() => setSlot(null)}
             />
             <MoveAppointmentDialog move={move} dentists={dentists} rooms={rooms} onClose={() => setMove(null)} />
+            <VisitPanel appointmentId={panelId} onClose={() => setPanelId(null)} onChanged={() => setReloadKey((k) => k + 1)} />
         </Box>
     );
 };

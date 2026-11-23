@@ -35,6 +35,19 @@ interface TreatmentEntryFormProps {
     /** Prefills the surfaces when the form is opened from a tooth. */
     defaultSurfaces?: ToothSurface[];
     onSaved?: () => void;
+    /** F15: recording during a visit — the work is linked to it, by its dentist, on its day. */
+    visit?: VisitContext;
+    /** F15: start with this catalogue treatment picked (a treatment booked for the visit). */
+    initialTreatmentId?: string;
+}
+
+export interface VisitContext {
+    appointmentId: string;
+    dentistId: string;
+    /** `YYYY-MM-DD`, the visit's day. */
+    date: string;
+    /** Called after work was recorded, so the visit panel refreshes. */
+    onSaved?: () => void;
 }
 
 /**
@@ -47,6 +60,8 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
     initialTeeth = [],
     defaultSurfaces = [],
     onSaved,
+    visit,
+    initialTreatmentId,
 }) => {
     const { t } = useTranslation();
     const dispatch = useDispatch();
@@ -66,8 +81,9 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
     const [teeth, setTeeth] = useState<number[]>(initialTeeth);
     const [surfaces, setSurfaces] = useState<ToothSurface[]>(defaultSurfaces);
     const [resultStatus, setResultStatus] = useState<ToothStatus | ''>('');
-    const [dentistId, setDentistId] = useState('');
-    const [date, setDate] = useState(today);
+    const [dentistId, setDentistId] = useState(visit?.dentistId ?? '');
+    const startDate = visit?.date ?? today;
+    const [date, setDate] = useState(startDate);
     const [cost, setCost] = useState('');
     const [currency, setCurrency] = useState<Currency>(clinicCurrency);
     const [notes, setNotes] = useState('');
@@ -92,7 +108,7 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
         setTeeth(initialTeeth);
         setSurfaces(defaultSurfaces);
         setResultStatus('');
-        setDate(today);
+        setDate(startDate);
         setCost('');
         setCurrency(clinicCurrency);
         setNotes('');
@@ -107,6 +123,7 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
         clearSuccess();
         reset();
         onSaved?.();
+        visit?.onSaved?.();
     }, [success]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const pick = (treatment: Treatment | null) => {
@@ -118,6 +135,13 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
         setResultStatus(treatment.toothStatus || '');
         setNameError(false);
     };
+
+    // A treatment booked for the visit starts picked.
+    useEffect(() => {
+        if (!initialTreatmentId || picked) return;
+        const booked = catalogue.find((tr) => tr._id === initialTreatmentId);
+        if (booked) pick(booked);
+    }, [initialTreatmentId, catalogue]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Surfaces only make sense on a single tooth.
     const surfaceOptions = teeth.length === 1 ? surfacesOf(teeth[0]) : [];
@@ -142,6 +166,8 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                     date: date || undefined,
                     surfaces: surfaceOptions.length ? surfaces.filter((s) => surfaceOptions.includes(s)) : [],
                     notes: notes.trim() || undefined,
+                    // Done in the visit: it belongs to it (and is billed with it).
+                    appointmentId: visit && status === 'done' ? visit.appointmentId : undefined,
                     cost: Number.isFinite(parsedCost) ? parsedCost : undefined,
                     currency: parsedCost !== undefined ? currency : undefined,
                 },

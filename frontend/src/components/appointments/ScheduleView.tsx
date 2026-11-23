@@ -58,6 +58,8 @@ interface ScheduleViewProps {
     canEdit: boolean;
     onMove: (move: ScheduleMove) => void;
     onSelectSlot: (slot: ScheduleSlot) => void;
+    /** F15: open the visit panel; without it the appointment page opens. */
+    onOpenAppointment?: (id: string) => void;
 }
 
 const NO_ROOM = '__none';
@@ -91,6 +93,7 @@ const ScheduleView: React.FC<ScheduleViewProps> = ({
     canEdit,
     onMove,
     onSelectSlot,
+    onOpenAppointment,
 }) => {
     const { t, i18n } = useTranslation();
     const theme = useTheme();
@@ -299,7 +302,11 @@ const ScheduleView: React.FC<ScheduleViewProps> = ({
                 scrollToTime={min}
                 selectable={canEdit}
                 onSelectSlot={select}
-                onSelectEvent={(e) => e.appointment && navigate(`/appointments/${e.id}`)}
+                onSelectEvent={(e) => {
+                    if (!e.appointment) return;
+                    if (onOpenAppointment) onOpenAppointment(String(e.id));
+                    else navigate(`/appointments/${e.id}`);
+                }}
                 draggableAccessor={editable}
                 resizableAccessor={editable}
                 onEventDrop={move}

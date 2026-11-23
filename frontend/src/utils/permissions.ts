@@ -49,6 +49,12 @@ export const PERMISSIONS = {
     removePerio: ['super_admin', 'clinic_admin', 'dentist'],
     /** POST/PATCH /appointments */
     manageAppointments: ['clinic_admin', 'dentist', 'receptionist'],
+    /** PUT /visits/:id/note, own note templates — visits.controller NOTE_WRITERS */
+    writeVisitNotes: ['super_admin', 'clinic_admin', 'dentist', 'assistant'],
+    /** Clinic-wide note templates — visits.service ADMINS */
+    manageNoteTemplates: ['super_admin', 'clinic_admin'],
+    /** POST /visits/:id/finish — visits.controller FINISHERS */
+    finishVisits: ['super_admin', 'clinic_admin', 'dentist', 'receptionist'],
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

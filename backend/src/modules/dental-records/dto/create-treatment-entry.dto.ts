@@ -117,6 +117,16 @@ export class CompleteTreatmentEntryDto {
     @IsOptional()
     @IsDateString()
     date?: string;
+
+    @ApiPropertyOptional({ description: 'F15: the visit it was done in (the patient\'s appointment)' })
+    @IsOptional()
+    @IsMongoId()
+    appointmentId?: string;
+
+    @ApiPropertyOptional({ description: 'F15: who did it, when not the dentist the item was planned for' })
+    @IsOptional()
+    @IsMongoId()
+    dentistId?: string;
 }
 
 export class VoidTreatmentEntryDto {

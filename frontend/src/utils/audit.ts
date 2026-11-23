@@ -27,6 +27,8 @@ export const AUDIT_AREAS = [
     // F13: what DentFlow did to the clinic, and what support looked at.
     'platform',
     'support',
+    // F15: clinical notes and finishing visits.
+    'visits',
 ] as const;
 
 const humanize = (key: string) => key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();

@@ -269,7 +269,7 @@ built from treatment entries. Reports come after billing because they read billi
 | F12 | ✅ Periodontal chart, mixed dentition — built 2026-11-16, see below | Specialist clinics |
 | F13 | ✅ Platform super-admin (list clinics, support) — built 2026-11-16, see below | Needed to run the SaaS |
 | F14 | ✅ Appointment editing, quick new patient, "Arrived" status — built 2026-11-21, see below | Reception can't fix a booking or book a new caller |
-| F15 | Visit panel: chart, work done today, clinical note, finish → bill — planned (review phase 1) | Visit, chart and invoice are not one flow |
+| F15 | ✅ Visit panel: chart, work done today, clinical note, finish → bill — built 2026-11-23, see below | Visit, chart and invoice are not one flow |
 | F16 | Invoices from unbilled work across visits — planned (review phase 1) | One invoice per visit only |
 
 ### F1 — Treatment plans — ✅ built 2026-11-12, branch `feat/f1-treatment-plans`
@@ -474,16 +474,19 @@ Decisions (agreed 2026-11-21): free editing before the visit starts; after it st
 - [x] Tests: `test/e2e/appointment-editing.e2e-spec.ts` (8); two older expectations in `appointments.e2e-spec.ts` follow the new rules; browser walk in Armenian (quick patient with the duplicate-phone warning, length from treatments, discard guard, arrived on calendar and dashboard, patient change while waiting, early start, locked edit, patient without birth date)
 - [ ] Not built (F15): the visit panel over the calendar — the appointment still opens as a page. The waiting list has no sound or push notice for the dentist
 
-### F15 — Visit panel — planned
+### F15 — Visit panel — ✅ built 2026-11-23, branch `feat/f15-visit-panel` (stacked on F14)
 
-Decisions (agreed 2026-11-21): the visit happens in a side panel over the calendar; finishing shows a dialog with today's work and "Create invoice now" ticked; the appointment's planned treatments are offered in "work done today" but recorded only when ticked; a structured clinical note with clinic templates.
+Decisions (agreed 2026-11-21 and 2026-11-23): the visit happens in a side panel over the calendar; finishing shows today's work with "Create invoice now" ticked — issued when admin or reception finishes, a **draft for reception** when a dentist does; the booking's planned treatments are offered but recorded only when the dentist confirms them; a structured clinical note written by dentists, assistants and admins, changeable later with every change in the audit log; templates: clinic-wide (admins) plus each clinician's own.
 
-- [ ] **Side panel** from the calendar (and from patient visit history, notifications, the dashboard): header with patient, age, allergy / condition alerts, balance; status actions (Confirm, Arrived, Start, Finish, No-show, Cancel, Edit, Move). `/appointments/:id` shows the same content as a page for links
-- [ ] **Chart in the panel:** the odontogram; a tooth opens its record inside the panel; work recorded here is linked to the visit (`appointmentId`) and its dentist
-- [ ] **Work done today:** the visit's done chart entries with teeth, surfaces and price; planned treatments of the appointment and due items of an accepted plan offered unticked; "+ Add work"
-- [ ] **Clinical note:** complaint, findings, diagnosis, work done, recommendations; templates made by the clinic (Settings) fill it in one click; printable visit record; in the patient's visit history
-- [ ] **Finish visit:** summary of today's work with prices → "Create invoice now" (ticked; unticked = stays unbilled), "Book next visit" (opens the booking form for the same patient and dentist)
-- [ ] Tests, docs, translations, browser walk (desktop and tablet)
+- [x] **Side panel.** Clicking an appointment on the day / week grid, a month cell or a list row opens the visit on the right (full width on phones) instead of leaving the calendar; "Open as page" goes to `/appointments/:id`, which shows the same content (links from the patient's visits, the dashboard, notifications). Closing with an unsaved note asks first. Whatever changes in the panel reloads the calendar behind it
+- [x] **Header:** patient (link to the card), age, phone; red allergy chips, condition and medication chips; "Owes …" / "Prepaid …" for roles that see money; date, time, dentist, chair; status buttons (Confirm, Patient arrived, Start, Finish visit, No-show, Undo arrival), Edit, Cancel
+- [x] **Visit tab — work done in this visit:** the visit's done chart entries with teeth, dentist, price and "billed". **Could be done today:** the booking's planned treatments not recorded yet ("Record" opens the treatment form with it picked, the visit's dentist and day) and items of accepted plans plus loose planned chart items ("Done" completes them into this visit). "+ Add work" for anything else. Then the booking details, visit times, the visit's invoices (number, status, paid / total) and reminders
+- [x] **Chart tab:** the odontogram; a tooth opens its drawer on top; a treatment recorded there joins the visit (`appointmentId`, the visit's dentist and day)
+- [x] **Clinical note tab:** complaint, examination findings, diagnosis, treatment done, recommendations (`PUT /visits/:id/note`; not for cancelled / no-show visits, `visitNotHeld`); "Saved 10:32 · name"; changes logged with old → new text and shown in the patient's history. Templates: "From template" fills empty parts and adds to filled ones (never wipes text); "Save as template" (own; admins choose own or clinic); "Manage templates" removes own (admins also clinic ones) — `/note-templates`, `templateAdminsOnly`, `templateNotYours`. "Print visit record": clinic, patient, date, dentist, the note, the work done (no prices), signature lines, in its own print window
+- [x] **Finish visit** (`POST /visits/:id/finish`): completes the visit (same rules as the status change) and, when ticked, bills its unbilled work in one invoice — lines "Filling (36, 37)" priced like the invoice form (own price with the plan's discount, else the catalogue's). Admin / reception: issued, then "Open invoice and take payment"; dentist: a draft ("Draft INV-… is ready for reception"). Work without a price leaves a draft. Then "Book next visit" opens the booking form for the same patient and dentist. A finished visit with unbilled work shows "Bill the work"
+- [x] **API:** `GET /visits/:appointmentId` (appointment, patient alerts, balance and money only for billing viewers, work, suggestions, note, invoices); `PATCH /dental-records/:patientId/treatment-entry/:id/complete` takes `appointmentId` and `dentistId`; new collections `visit_notes` (one per appointment) and `note_templates`; audit areas `visits` and `settings` (templates)
+- [x] Tests: `test/e2e/visits.e2e-spec.ts` (6); browser walk in Armenian as a dentist (panel from the calendar, alerts, start, record a booked filling on 36 with surfaces, complete an accepted plan item, chart shows 36 filled, tooth drawer over the panel, note with unsaved-close guard, template saved and listed, finish → draft invoice, book next visit, phone width)
+- [ ] Not built: e-signature of the visit record; diagnosis codes (ICD-10) as a list (free text for now); reception is not notified of a new draft invoice (it is in Billing → Draft); prescriptions and consent forms (phase 4)
 
 ### F16 — Invoices from unbilled work — planned
 

@@ -1150,3 +1150,41 @@ export interface PlatformAdmin {
     twoFactorEnabled: boolean;
     createdAt: string;
 }
+
+// ── F15: visit panel ─────────────────────────────────────────────────────────
+
+export const NOTE_FIELDS = ['complaint', 'findings', 'diagnosis', 'treatment', 'recommendations'] as const;
+export type NoteField = (typeof NOTE_FIELDS)[number];
+export type NoteText = Record<NoteField, string>;
+
+export interface VisitNote extends NoteText {
+    _id: string;
+    appointmentId: string;
+    updatedAt: string;
+    updatedBy?: PersonRef;
+}
+
+export interface NoteTemplate extends NoteText {
+    _id: string;
+    name: string;
+    /** `null`: a clinic template; otherwise the owner's own. */
+    ownerId: string | null;
+}
+
+/** GET /visits/:appointmentId */
+export interface VisitSummary {
+    appointment: Appointment;
+    patient: Pick<Patient, '_id' | 'firstName' | 'lastName' | 'patronymic' | 'dateOfBirth' | 'gender' | 'phone' | 'medicalHistory' | 'status' | 'photo'>;
+    /** Money viewers only. Positive balance: the patient owes. */
+    account: { currency: Currency; balance: number; credit: number } | null;
+    /** Done in this visit (cost absent for roles that see no money). */
+    work: (TreatmentEntry & { invoiceId?: string })[];
+    suggestions: {
+        /** Booked for the visit, not recorded yet. */
+        booked: Treatment[];
+        /** Items of accepted plans and loose planned chart items. */
+        planItems: (TreatmentEntry & { planName: string | null })[];
+    };
+    note: VisitNote | null;
+    invoices: { _id: string; invoiceNumber: string; status: string; currency: Currency; total: number; paid: number }[];
+}

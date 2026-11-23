@@ -11,6 +11,7 @@ import ToothDrawer from '../../components/dental/ToothDrawer';
 import { useHttpState, usePermission } from '../../hooks';
 import { ChartType, Patient } from '../../types';
 import PerioPanel from '../../components/perio/PerioPanel';
+import { VisitContext } from '../../components/dental/TreatmentEntryForm';
 import {
     SURFACE_STATUSES,
     SURFACE_STATUS_COLORS,
@@ -70,7 +71,12 @@ const PatientChartTab: React.FC<{ patient: Patient; suggestedChartType: ChartTyp
     );
 };
 
-const DentalChartView: React.FC<{ patientId: string; suggestedChartType: ChartType }> = ({ patientId, suggestedChartType }) => {
+/** The odontogram with its tooth drawer. F15: also inside the visit panel, where recorded work joins the visit. */
+export const DentalChartView: React.FC<{ patientId: string; suggestedChartType: ChartType; visit?: VisitContext }> = ({
+    patientId,
+    suggestedChartType,
+    visit,
+}) => {
     const { t } = useTranslation();
     const dispatch = useDispatch();
     const can = usePermission();
@@ -247,6 +253,7 @@ const DentalChartView: React.FC<{ patientId: string; suggestedChartType: ChartTy
                 canEdit={canEdit}
                 onClose={closeDrawer}
                 mixed={chart.chartType === 'mixed' ? { onChart, busy: erupt.loading, error: erupt.error, onErupt: handleErupt } : undefined}
+                visit={visit}
             />
 
             <ConfirmDialog

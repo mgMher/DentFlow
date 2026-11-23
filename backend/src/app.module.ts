@@ -23,6 +23,7 @@ import {RemindersModule} from './modules/reminders/reminders.module';
 import {DocumentsModule} from './modules/documents/documents.module';
 import {PerioModule} from './modules/perio/perio.module';
 import {PlatformModule} from './modules/platform/platform.module';
+import {VisitsModule} from './modules/visits/visits.module';
 import {AuditModule} from './modules/audit/audit.module';
 import {MailModule} from './common/mail/mail.module';
 import {ExportsModule} from './modules/exports/exports.module';
@@ -54,6 +55,7 @@ import {ExportsModule} from './modules/exports/exports.module';
         DocumentsModule,
         PerioModule,
         PlatformModule,
+        VisitsModule,
         ExportsModule,
     ],
     providers: [
