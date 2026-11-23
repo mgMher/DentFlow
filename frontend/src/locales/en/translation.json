@@ -545,6 +545,19 @@
       "cash": "Day report",
       "debtors": "Debtors",
       "fiscal": "Fiscal receipts"
+    },
+    "unbilledWork_one": "Unbilled work ({{count}})",
+    "unbilledWork_other": "Unbilled work ({{count}})",
+    "visitOf": "Visit {{date}} · {{dentist}}",
+    "noVisit": "Not linked to a visit",
+    "lineVisit": "Visit (for the dentist’s commission)",
+    "visits_one": "Visit",
+    "visits_other": "Visits ({{count}})",
+    "visitBilling": "Billing",
+    "visitState": {
+      "billed": "Billed",
+      "partly": "Partly billed",
+      "unbilled": "Not billed"
     }
   },
   "staff": {
@@ -1275,7 +1288,9 @@
     "refundTitle": "Refund credit",
     "refundMessage": "Give {{amount}} back to the patient? It leaves their account.",
     "applyCredit": "Apply credit ({{amount}})",
-    "creditApplied": "{{amount}} paid from credit"
+    "creditApplied": "{{amount}} paid from credit",
+    "unbilled_one": "Not billed yet ({{count}} item)",
+    "unbilled_other": "Not billed yet ({{count}} items)"
   },
   "cash": {
     "title": "Day report",
@@ -1333,7 +1348,12 @@
     "lastPayment": "Last payment",
     "ofWhichCredit": "{{owed}} − {{credit}} credit",
     "days_one": "{{count}} day",
-    "days_other": "{{count}} days"
+    "days_other": "{{count}} days",
+    "unbilledTitle": "Work done, not billed yet",
+    "unbilledItems_one": "{{count}} item",
+    "unbilledItems_other": "{{count}} items",
+    "since": "since {{date}}",
+    "unbilledColumn": "Not billed"
   },
   "documents": {
     "tab": "Documents & X-rays",

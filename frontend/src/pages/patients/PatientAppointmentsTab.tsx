@@ -5,6 +5,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
     Box,
     Button,
+    Chip,
     Paper,
     Table,
     TableBody,
@@ -16,6 +17,7 @@ import {
 } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
 import { RootState } from '../../store';
+import api from '../../api/axios';
 import { appointmentsActions } from '../../store/appointments';
 import { EmptyState, LoadingSpinner, StatusChip } from '../../components/ui';
 import AppointmentFormDialog from '../../components/appointments/AppointmentFormDialog';
@@ -25,6 +27,13 @@ import { staffName } from '../../utils/references';
 import { appointmentLabel, statusKey } from '../../utils/appointments';
 
 const PAGE_SIZE = 20;
+
+type VisitBillingState = 'billed' | 'partly' | 'unbilled';
+const BILLING_COLORS: Record<VisitBillingState, 'success' | 'warning' | 'error'> = {
+    billed: 'success',
+    partly: 'warning',
+    unbilled: 'error',
+};
 
 /**
  * A patient's appointments, newest first, paginated on the server. Has its
@@ -46,6 +55,23 @@ const PatientAppointmentsTab: React.FC<{ patientId: string; bookable: boolean }>
     }, [dispatch, patientId, page]);
 
     const rows = byPatient.patientId === patientId ? byPatient.list : [];
+
+    // F16: how far each visit's work is billed (for roles that see billing).
+    const seesBilling = can('viewBilling');
+    const [billing, setBilling] = useState<Record<string, VisitBillingState>>({});
+    useEffect(() => {
+        if (!seesBilling) return;
+        let cancelled = false;
+        api.get(`/billing/patients/${patientId}/visit-billing`)
+            .then((res) => {
+                const list: { appointmentId: string; state: VisitBillingState }[] = res.data?.data ?? res.data ?? [];
+                if (!cancelled) setBilling(Object.fromEntries(list.map((v) => [String(v.appointmentId), v.state])));
+            })
+            .catch(() => !cancelled && setBilling({}));
+        return () => {
+            cancelled = true;
+        };
+    }, [patientId, seesBilling]);
 
     return (
         <Box>
@@ -70,6 +96,7 @@ const PatientAppointmentsTab: React.FC<{ patientId: string; bookable: boolean }>
                                 <TableCell>{t('appointments.dentist')}</TableCell>
                                 <TableCell>{t('appointments.visitFor')}</TableCell>
                                 <TableCell>{t('common.status')}</TableCell>
+                                {seesBilling && <TableCell>{t('billing.visitBilling')}</TableCell>}
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -83,6 +110,18 @@ const PatientAppointmentsTab: React.FC<{ patientId: string; bookable: boolean }>
                                     <TableCell>
                                         <StatusChip status={appt.status} label={t(statusKey(appt.status))} />
                                     </TableCell>
+                                    {seesBilling && (
+                                        <TableCell>
+                                            {billing[appt._id] && (
+                                                <Chip
+                                                    size="small"
+                                                    variant="outlined"
+                                                    color={BILLING_COLORS[billing[appt._id]]}
+                                                    label={t(`billing.visitState.${billing[appt._id]}`)}
+                                                />
+                                            )}
+                                        </TableCell>
+                                    )}
                                 </TableRow>
                             ))}
                         </TableBody>

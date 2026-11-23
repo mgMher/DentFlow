@@ -557,7 +557,24 @@
       "cash": "Отчёт за день",
       "debtors": "Должники",
       "fiscal": "Фискальные чеки"
-    }
+    },
+    "unbilledWork_one": "Работа без счёта ({{count}})",
+    "unbilledWork_other": "Работа без счёта ({{count}})",
+    "visitOf": "Визит {{date}} · {{dentist}}",
+    "noVisit": "Без визита",
+    "lineVisit": "Визит (для процента врача)",
+    "visits_one": "Визит",
+    "visits_other": "Визиты ({{count}})",
+    "visitBilling": "Оплата",
+    "visitState": {
+      "billed": "Выставлено",
+      "partly": "Частично выставлено",
+      "unbilled": "Не выставлено"
+    },
+    "unbilledWork_few": "Работа без счёта ({{count}})",
+    "unbilledWork_many": "Работа без счёта ({{count}})",
+    "visits_few": "Визиты ({{count}})",
+    "visits_many": "Визиты ({{count}})"
   },
   "staff": {
     "title": "Персонал",
@@ -1299,7 +1316,11 @@
     "refundTitle": "Вернуть аванс",
     "refundMessage": "Вернуть пациенту {{amount}}? Сумма спишется с его счёта.",
     "applyCredit": "Зачесть аванс ({{amount}})",
-    "creditApplied": "{{amount}} оплачено из аванса"
+    "creditApplied": "{{amount}} оплачено из аванса",
+    "unbilled_one": "Ещё без счёта ({{count}} работа)",
+    "unbilled_other": "Ещё без счёта ({{count}} работ)",
+    "unbilled_few": "Ещё без счёта ({{count}} работы)",
+    "unbilled_many": "Ещё без счёта ({{count}} работ)"
   },
   "cash": {
     "title": "Отчёт за день",
@@ -1361,7 +1382,14 @@
     "days_one": "{{count}} день",
     "days_few": "{{count}} дня",
     "days_many": "{{count}} дней",
-    "days_other": "{{count}} дня"
+    "days_other": "{{count}} дня",
+    "unbilledTitle": "Сделано, но счёт ещё не выставлен",
+    "unbilledItems_one": "{{count}} работа",
+    "unbilledItems_other": "{{count}} работ",
+    "since": "с {{date}}",
+    "unbilledColumn": "Без счёта",
+    "unbilledItems_few": "{{count}} работы",
+    "unbilledItems_many": "{{count}} работ"
   },
   "documents": {
     "tab": "Документы и снимки",

@@ -43,12 +43,16 @@ import {
     VoidPaymentDto,
 } from './dto';
 import { FiscalService } from './fiscal.service';
+import { unbilledTotals } from './unbilled';
 
 const PERSON = 'firstName lastName';
 
 const INVOICE_POPULATE = [
     { path: 'patientId', select: 'firstName lastName patronymic phone email' },
-    { path: 'appointmentId', select: 'title startTime endTime' },
+    { path: 'appointmentId', select: 'title startTime endTime dentistId', populate: { path: 'dentistId', select: PERSON } },
+    // F16: the visits an invoice bills, with their dentist.
+    { path: 'appointmentIds', select: 'startTime endTime status dentistId', populate: { path: 'dentistId', select: PERSON } },
+    { path: 'items.dentistId', select: PERSON },
     { path: 'createdBy', select: PERSON },
     { path: 'issuedBy', select: PERSON },
     { path: 'cancelledBy', select: PERSON },
@@ -137,6 +141,16 @@ export class BillingService implements OnModuleInit {
     async onModuleInit(): Promise<void> {
         await runOnce(this.connection, '2026-10-billing-integer-money', this.logger, () => this.convertToMinorUnits());
         await runOnce(this.connection, '2026-10-invoice-status-lifecycle', this.logger, () => this.migrateStatuses());
+        await runOnce(this.connection, '2026-11-invoice-visits', this.logger, () => this.migrateVisits());
+    }
+
+    /** F16: an invoice's one visit becomes its list of visits. */
+    private async migrateVisits(): Promise<number> {
+        const res = await this.invoiceModel.collection.updateMany(
+            { appointmentId: { $ne: null }, $or: [{ appointmentIds: { $exists: false } }, { appointmentIds: { $size: 0 } }] },
+            [{ $set: { appointmentIds: ['$appointmentId'] } }],
+        );
+        return res.modifiedCount;
     }
 
     /**
@@ -287,6 +301,8 @@ export class BillingService implements OnModuleInit {
             return {
                 treatmentId: item.treatmentId ? new Types.ObjectId(item.treatmentId) : undefined,
                 treatmentEntryId: item.treatmentEntryId ? new Types.ObjectId(item.treatmentEntryId) : undefined,
+                appointmentId: item.appointmentId ? new Types.ObjectId(item.appointmentId) : undefined,
+                dentistId: item.dentistId ? new Types.ObjectId(item.dentistId) : undefined,
                 description: item.description,
                 quantity,
                 unitPrice,
@@ -297,6 +313,39 @@ export class BillingService implements OnModuleInit {
 
         const tax = toMinor(taxAmount, currency);
         return { calculatedItems, subtotal, discountTotal, taxAmount: tax, totalAmount: subtotal - discountTotal + tax };
+    }
+
+    /**
+     * F16: each line's visit and dentist. A chart entry's line takes the
+     * entry's visit and (unless one was chosen) its dentist; a typed line's
+     * chosen visit and dentist are checked to be this patient's / the clinic's.
+     */
+    private async resolveLines(clinicId: Types.ObjectId, patientId: Types.ObjectId, items: InvoiceItemDto[]): Promise<InvoiceItemDto[]> {
+        const entryIds = items.map((i) => i.treatmentEntryId).filter(isSet);
+        const entries = entryIds.length
+            ? await this.entryModel.find({ _id: { $in: entryIds.map(asId) }, clinicId, patientId }).select('appointmentId dentistId').lean()
+            : [];
+        const entryOf = new Map(entries.map((e) => [String(e._id), e]));
+        const typedVisits = [...new Set(items.filter((i) => !i.treatmentEntryId && i.appointmentId).map((i) => i.appointmentId!))];
+        const chosenDentists = [...new Set(items.map((i) => i.dentistId).filter(isSet))];
+        await Promise.all([
+            ...typedVisits.map((id) => this.clinicRefs.assertAppointment(clinicId, id, patientId)),
+            ...chosenDentists.map((id) => this.clinicRefs.assertDentist(clinicId, id)),
+        ]);
+        return items.map((item) => {
+            const entry = item.treatmentEntryId ? entryOf.get(item.treatmentEntryId) : undefined;
+            return {
+                ...item,
+                appointmentId: entry ? (entry.appointmentId ? String(entry.appointmentId) : undefined) : item.appointmentId,
+                dentistId: item.dentistId ?? (entry?.dentistId ? String(entry.dentistId) : undefined),
+            };
+        });
+    }
+
+    /** The visits an invoice bills: those asked for plus those of its lines, each once. */
+    private visitsOf(asked: (string | undefined)[], items: InvoiceItemDto[]): Types.ObjectId[] {
+        const ids = [...asked, ...items.map((i) => i.appointmentId)].filter(isSet);
+        return [...new Set(ids)].map(asId);
     }
 
     private entryIdsOf(items: { treatmentEntryId?: string | Types.ObjectId }[] = []): string[] {
@@ -371,20 +420,23 @@ export class BillingService implements OnModuleInit {
     async createInvoice(clinicId: Types.ObjectId, userId: Types.ObjectId, dto: CreateInvoiceDto) {
         const patientId = new Types.ObjectId(dto.patientId);
         // Body ids must belong to this clinic, or populate leaks another clinic's patient.
+        const asked = [dto.appointmentId, ...(dto.appointmentIds ?? [])].filter(isSet);
         await Promise.all([
             this.clinicRefs.assertPatient(clinicId, patientId, { forBooking: true }),
-            dto.appointmentId && this.clinicRefs.assertAppointment(clinicId, dto.appointmentId, patientId),
+            ...[...new Set(asked)].map((id) => this.clinicRefs.assertAppointment(clinicId, id, patientId)),
             this.clinicRefs.assertTreatments(clinicId, dto.items.map((i) => i.treatmentId).filter(isSet)),
         ]);
+        const items = await this.resolveLines(clinicId, patientId, dto.items);
+        const visits = this.visitsOf(asked, items);
 
         const currency = await this.billingCurrency(clinicId, dto.currency);
-        const totals = this.calculateTotals(dto.items, dto.taxAmount ?? 0, currency);
+        const totals = this.calculateTotals(items, dto.taxAmount ?? 0, currency);
         if (dto.issue && totals.totalAmount <= 0) {
             throw new BadRequestException(errorBody('invoiceEmpty', 'An invoice needs a total above zero to be issued'));
         }
 
         const _id = new Types.ObjectId();
-        const entryIds = this.entryIdsOf(dto.items);
+        const entryIds = this.entryIdsOf(items);
         await this.claimEntries(clinicId, patientId, entryIds, _id);
 
         const now = new Date();
@@ -393,7 +445,8 @@ export class BillingService implements OnModuleInit {
                 _id,
                 clinicId,
                 patientId,
-                appointmentId: dto.appointmentId ? new Types.ObjectId(dto.appointmentId) : undefined,
+                appointmentId: dto.appointmentId ? new Types.ObjectId(dto.appointmentId) : visits.length === 1 ? visits[0] : undefined,
+                appointmentIds: visits,
                 invoiceNumber: await this.nextInvoiceNumber(clinicId),
                 items: totals.calculatedItems,
                 subtotal: totals.subtotal,
@@ -494,13 +547,20 @@ export class BillingService implements OnModuleInit {
         let released: string[] = [];
 
         if (dto.items || dto.taxAmount !== undefined) {
-            const items = dto.items;
+            let items = dto.items;
             if (items) {
                 await this.clinicRefs.assertTreatments(clinicId, items.map((i) => i.treatmentId).filter(isSet));
+                items = await this.resolveLines(clinicId, invoice.patientId, items);
+                // F16: the visits follow the lines; a visit the invoice was made for stays.
+                const visits = this.visitsOf([invoice.appointmentId?.toString()], items);
+                $set.appointmentIds = visits;
+                if (!invoice.appointmentId && visits.length === 1) $set.appointmentId = visits[0];
             }
             const currentItems: InvoiceItemDto[] = invoice.items.map((i) => ({
                 treatmentId: i.treatmentId?.toString(),
                 treatmentEntryId: i.treatmentEntryId?.toString(),
+                appointmentId: i.appointmentId?.toString(),
+                dentistId: i.dentistId?.toString(),
                 description: i.description,
                 quantity: i.quantity,
                 unitPrice: toMajor(i.unitPrice, invoice.currency),
@@ -860,6 +920,47 @@ export class BillingService implements OnModuleInit {
             .limit(100)
             .populate('treatmentId', 'name nameHy nameRu code price')
             .populate('dentistId', PERSON)
+            // F16: grouped by visit in the invoice form.
+            .populate({ path: 'appointmentId', select: 'startTime status dentistId', populate: { path: 'dentistId', select: PERSON } })
             .lean();
+    }
+
+    /**
+     * F16: how far each of the patient's visits is billed — `billed` (all its
+     * done work on live invoices), `partly`, `unbilled`. Visits with no
+     * recorded work are absent.
+     */
+    async visitBilling(clinicId: Types.ObjectId, patientId: Types.ObjectId) {
+        await this.clinicRefs.assertPatient(clinicId, patientId);
+        const rows: { _id: Types.ObjectId; done: number; billed: number }[] = await this.entryModel.aggregate([
+            { $match: { clinicId, patientId, status: TreatmentEntryStatus.DONE, voidedAt: null, appointmentId: { $ne: null } } },
+            { $group: { _id: '$appointmentId', done: { $sum: 1 }, billed: { $sum: { $cond: [{ $ifNull: ['$invoiceId', false] }, 1, 0] } } } },
+        ]);
+        return rows.map((r) => ({
+            appointmentId: r._id,
+            done: r.done,
+            billed: r.billed,
+            state: r.billed === 0 ? 'unbilled' : r.billed < r.done ? 'partly' : 'billed',
+        }));
+    }
+
+    /** F16: patients with done work not billed yet — reception's to-do list. */
+    async unbilledWork(clinicId: Types.ObjectId) {
+        const { currency } = await this.clinicRefs.localeOf(clinicId);
+        const totals = await unbilledTotals(this.entryModel, clinicId);
+        const patients = await this.patientModel
+            .find({ _id: { $in: totals.map((t) => t.patientId) }, clinicId })
+            .select('firstName lastName patronymic phone status')
+            .lean();
+        const patientOf = new Map(patients.map((p) => [String(p._id), p]));
+        const rows = totals
+            .filter((t) => patientOf.has(String(t.patientId)))
+            .sort((a, b) => new Date(a.oldest).getTime() - new Date(b.oldest).getTime())
+            .map((t) => ({ patient: patientOf.get(String(t.patientId)), count: t.count, amount: t.amount, oldestDate: t.oldest }));
+        return {
+            currency,
+            totals: { patients: rows.length, count: rows.reduce((s, r) => s + r.count, 0), amount: rows.reduce((s, r) => s + r.amount, 0) },
+            patients: rows.slice(0, 500),
+        };
     }
 }

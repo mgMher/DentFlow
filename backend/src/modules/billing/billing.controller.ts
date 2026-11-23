@@ -169,4 +169,19 @@ export class BillingController {
     ) {
         return this.billingService.getUnbilledTreatments(new Types.ObjectId(clinicId), patientId);
     }
+
+    @Get('patients/:patientId/visit-billing')
+    @ApiOperation({ summary: "F16: each visit's billing state — billed, partly billed or unbilled" })
+    async getVisitBilling(
+        @CurrentUser('clinicId') clinicId: string,
+        @Param('patientId', ParseObjectIdPipe) patientId: Types.ObjectId,
+    ) {
+        return this.billingService.visitBilling(new Types.ObjectId(clinicId), patientId);
+    }
+
+    @Get('unbilled-work')
+    @ApiOperation({ summary: 'F16: patients with done work not billed yet, oldest first' })
+    async getUnbilledWork(@CurrentUser('clinicId') clinicId: string) {
+        return this.billingService.unbilledWork(new Types.ObjectId(clinicId));
+    }
 }

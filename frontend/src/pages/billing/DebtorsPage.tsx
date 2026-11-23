@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import {
     Alert,
     Box,
+    Button,
     Chip,
     FormControlLabel,
     Grid,
@@ -22,7 +23,7 @@ import {
 import api from '../../api/axios';
 import { EmptyState, LoadingSpinner, PageHeader } from '../../components/ui';
 import BillingNav from '../../components/billing/BillingNav';
-import { DebtAgeBucket, DebtorsReport } from '../../types';
+import { DebtAgeBucket, DebtorsReport, UnbilledWorkReport } from '../../types';
 import { apiErrorMessage } from '../../utils/apiError';
 import { formatCurrency, formatDate, getFullName } from '../../utils/formatters';
 
@@ -38,6 +39,13 @@ const DebtorsPage: React.FC = () => {
     const [sort, setSort] = useState<'amount' | 'age'>('amount');
     const [report, setReport] = useState<DebtorsReport | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // F16: work done but not invoiced yet — reception's to-do list.
+    const [unbilled, setUnbilled] = useState<UnbilledWorkReport | null>(null);
+    useEffect(() => {
+        api.get('/billing/unbilled-work')
+            .then((res) => setUnbilled(res.data?.data ?? res.data))
+            .catch(() => setUnbilled(null));
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -103,6 +111,53 @@ const DebtorsPage: React.FC = () => {
                         </Grid>
                     </Grid>
 
+                    {unbilled && unbilled.patients.length > 0 && (
+                        <Paper sx={{ mb: 2 }}>
+                            <Box sx={{ p: 2, display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
+                                <Typography variant="subtitle1" fontWeight={700} sx={{ flex: 1 }}>
+                                    {t('debtors.unbilledTitle')}
+                                </Typography>
+                                <Typography variant="body2" color="text.secondary">
+                                    {t('debtors.patients', { count: unbilled.totals.patients })} ·{' '}
+                                    <Box component="span" sx={{ color: 'warning.main', fontWeight: 700 }}>
+                                        {formatCurrency(unbilled.totals.amount, unbilled.currency)}
+                                    </Box>
+                                </Typography>
+                            </Box>
+                            <TableContainer sx={{ overflowX: 'auto' }}>
+                                <Table size="small">
+                                    <TableBody>
+                                        {unbilled.patients.slice(0, 20).map((u) => (
+                                            <TableRow key={u.patient._id} hover>
+                                                <TableCell sx={{ width: '100%' }}>
+                                                    <Typography variant="body2" fontWeight={600}>
+                                                        {getFullName(u.patient.firstName, u.patient.lastName, u.patient.patronymic)}
+                                                    </Typography>
+                                                    <Typography variant="caption" color="text.secondary">
+                                                        {t('debtors.unbilledItems', { count: u.count })} ·{' '}
+                                                        {t('debtors.since', { date: formatDate(u.oldestDate, 'dd.MM.yyyy', i18n.language) })}
+                                                    </Typography>
+                                                </TableCell>
+                                                <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
+                                                    {formatCurrency(u.amount, unbilled.currency)}
+                                                </TableCell>
+                                                <TableCell align="right" sx={{ width: 1 }}>
+                                                    <Button
+                                                        size="small"
+                                                        sx={{ whiteSpace: 'nowrap' }}
+                                                        onClick={() => navigate(`/billing/new?patientId=${u.patient._id}`)}
+                                                    >
+                                                        {t('billing.createInvoice')}
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </TableContainer>
+                        </Paper>
+                    )}
+
                     {!report.debtors.length ? (
                         <EmptyState title={t('debtors.none')} />
                     ) : (
@@ -114,6 +169,7 @@ const DebtorsPage: React.FC = () => {
                                         <TableCell>{t('patients.phone')}</TableCell>
                                         <TableCell align="right">{t('debtors.owes')}</TableCell>
                                         <TableCell align="right">{t('billing.invoices')}</TableCell>
+                                        <TableCell align="right">{t('debtors.unbilledColumn')}</TableCell>
                                         <TableCell>{t('debtors.oldest')}</TableCell>
                                         <TableCell>{t('debtors.lastPayment')}</TableCell>
                                     </TableRow>
@@ -137,6 +193,9 @@ const DebtorsPage: React.FC = () => {
                                                 )}
                                             </TableCell>
                                             <TableCell align="right">{d.invoices}</TableCell>
+                                            <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: d.unbilled ? 'warning.main' : 'text.secondary' }}>
+                                                {d.unbilled ? money(d.unbilled) : '—'}
+                                            </TableCell>
                                             <TableCell sx={{ whiteSpace: 'nowrap' }}>
                                                 {formatDate(d.oldestDate, 'dd.MM.yyyy', i18n.language)} · {t('debtors.days', { count: d.daysOld })}
                                                 {d.overdue && <Chip size="small" color="error" variant="outlined" label={t('billing.overdue')} sx={{ ml: 1 }} />}

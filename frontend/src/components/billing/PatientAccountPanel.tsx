@@ -118,6 +118,17 @@ const PatientAccountPanel: React.FC<{ patientId: string; onChange?: () => void }
                                 {money(Math.abs(account.balance))}
                             </Typography>
                         </Box>
+                        {(account.unbilled?.count ?? 0) > 0 && (
+                            // F16: work done but not invoiced yet — not debt until it is.
+                            <Box>
+                                <Typography variant="caption" color="text.secondary">
+                                    {t('account.unbilled', { count: account.unbilled!.count })}
+                                </Typography>
+                                <Typography fontWeight={600} color="warning.main">
+                                    {money(account.unbilled!.amount)}
+                                </Typography>
+                            </Box>
+                        )}
                         <Box sx={{ flex: 1 }} />
                         {can('manageBilling') && (
                             <Button variant="contained" startIcon={<PaymentIcon />} onClick={() => setPaying(true)}>

@@ -8,6 +8,8 @@ import { Payment, PaymentDocument, PaymentMethod, PaymentVoidType } from './paym
 import { Patient, PatientDocument } from 'src/modules/patients/patient.schema';
 import { CashClosure, CashClosureDocument } from './cash-closure.schema';
 import { CashReportQueryDto, CloseDayDto, DebtorsQueryDto } from './dto/cash.dto';
+import { TreatmentEntry, TreatmentEntryDocument } from '../dental-records/treatment-entry.schema';
+import { unbilledTotals } from './unbilled';
 
 type Id = Types.ObjectId;
 const PERSON = 'firstName lastName';
@@ -40,6 +42,7 @@ export class CashService {
         @InjectModel(Invoice.name) private readonly invoiceModel: Model<InvoiceDocument>,
         @InjectModel(Patient.name) private readonly patientModel: Model<PatientDocument>,
         @InjectModel(CashClosure.name) private readonly closureModel: Model<CashClosureDocument>,
+        @InjectModel(TreatmentEntry.name) private readonly entryModel: Model<TreatmentEntryDocument>,
         private readonly clinicRefs: ClinicRefsService,
     ) {}
 
@@ -240,7 +243,7 @@ export class CashService {
         }
 
         const patientIds = [...rows.keys()].map((id) => new Types.ObjectId(id));
-        const [credits, lastPayments, patients] = await Promise.all([
+        const [credits, lastPayments, patients, unbilled] = await Promise.all([
             this.paymentModel.aggregate<{ _id: Id; credit: number }>([
                 { $match: { clinicId, currency, patientId: { $in: patientIds }, invoiceId: null, voidedAt: null } },
                 { $group: { _id: '$patientId', credit: { $sum: '$amount' } } },
@@ -250,7 +253,10 @@ export class CashService {
                 { $group: { _id: '$patientId', last: { $max: '$date' } } },
             ]),
             this.patientModel.find({ _id: { $in: patientIds }, clinicId }).select(`${PERSON} patronymic phone status`).lean(),
+            // F16: work they still have to be billed for, shown next to the debt.
+            unbilledTotals(this.entryModel, new Types.ObjectId(String(clinicId)), patientIds),
         ]);
+        const unbilledOf = new Map(unbilled.map((u) => [String(u.patientId), u.amount]));
         const creditOf = new Map(credits.map((c) => [String(c._id), c.credit]));
         const lastOf = new Map(lastPayments.map((p) => [String(p._id), p.last]));
         const patientOf = new Map(patients.map((p) => [String(p._id), p]));
@@ -285,6 +291,7 @@ export class CashService {
                 daysOld: row.maxAge,
                 overdue: row.overdue,
                 lastPayment: lastOf.get(id) ?? null,
+                unbilled: unbilledOf.get(id) ?? 0,
                 byAge: Object.fromEntries(Object.entries(row.buckets).map(([k, v]) => [k, major(v)])),
             })),
         };

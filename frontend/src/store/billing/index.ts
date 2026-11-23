@@ -37,6 +37,9 @@ export interface InvoicesQuery {
 export interface InvoiceItemInput {
     treatmentId?: string;
     treatmentEntryId?: string;
+    /** F16: the visit of a typed line (a chart line takes its entry's). */
+    appointmentId?: string;
+    dentistId?: string;
     description: string;
     quantity: number;
     unitPrice: number;
@@ -46,6 +49,7 @@ export interface InvoiceItemInput {
 export interface InvoiceInput {
     patientId?: string;
     appointmentId?: string;
+    appointmentIds?: string[];
     items: InvoiceItemInput[];
     /** '' clears it on a draft. */
     dueDate?: string;

@@ -4,18 +4,10 @@ import {
     Autocomplete,
     Box,
     Button,
-    Checkbox,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
     Divider,
     Grid,
     IconButton,
-    List,
-    ListItemButton,
-    ListItemIcon,
-    ListItemText,
+    MenuItem,
     Paper,
     Table,
     TableBody,
@@ -30,7 +22,6 @@ import {
     ArrowBack as BackIcon,
     Add as AddIcon,
     Delete as DeleteIcon,
-    MedicalServices as TreatmentsIcon,
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -43,7 +34,9 @@ import { treatmentsActions } from '../../store/treatments';
 import { LoadingSpinner, PageHeader, PatientPicker } from '../../components/ui';
 import { useHttpState } from '../../hooks';
 import { formatCurrency, formatDate, formatTime } from '../../utils/formatters';
-import { appointmentLabel, localizedTreatmentName } from '../../utils/appointments';
+import { localizedTreatmentName } from '../../utils/appointments';
+import { staffName } from '../../utils/references';
+import UnbilledWorkPicker, { entryPrice } from '../../components/billing/UnbilledWorkPicker';
 import { teethLabel } from '../../utils/dental';
 import { fitsCurrency, lineTotal, minorDigits } from '../../utils/billing';
 import { Currency, Treatment, TreatmentEntry } from '../../types';
@@ -52,6 +45,10 @@ interface Line {
     key: number;
     treatmentId?: string;
     treatmentEntryId?: string;
+    /** F16: the visit of the line's work (a chart line's own; chosen for a typed line). */
+    appointmentId?: string;
+    /** F16: "visit 22.11 · Dr X" under a chart line. */
+    origin?: string;
     description: string;
     quantity: string;
     unitPrice: string;
@@ -90,14 +87,13 @@ const InvoiceEditorPage: React.FC = () => {
     const digits = minorDigits(currency);
 
     const [patientId, setPatientId] = useState<string | null>(searchParams.get('patientId'));
-    const [appointmentId, setAppointmentId] = useState<string | null>(null);
+    // F16: opened from a visit ("Bill the work"): its work starts ticked.
+    const fromVisit = searchParams.get('appointmentId');
     const [dueDate, setDueDate] = useState('');
     const [notes, setNotes] = useState('');
     const [lines, setLines] = useState<Line[]>([emptyLine()]);
     const [touched, setTouched] = useState(false);
-    const [pickerOpen, setPickerOpen] = useState(false);
-    const [unbilled, setUnbilled] = useState<TreatmentEntry[]>([]);
-    const [picked, setPicked] = useState<string[]>([]);
+    const [unbilled, setUnbilled] = useState<TreatmentEntry[] | null>(null);
     const filled = useRef(false);
 
     useEffect(() => {
@@ -112,9 +108,6 @@ const InvoiceEditorPage: React.FC = () => {
         if (!draft || filled.current) return;
         filled.current = true;
         setPatientId(typeof draft.patientId === 'string' ? draft.patientId : draft.patientId._id);
-        setAppointmentId(
-            draft.appointmentId ? (typeof draft.appointmentId === 'string' ? draft.appointmentId : draft.appointmentId._id) : null,
-        );
         setDueDate(draft.dueDate ? draft.dueDate.slice(0, 10) : '');
         setNotes(draft.notes || '');
         setLines(
@@ -122,18 +115,20 @@ const InvoiceEditorPage: React.FC = () => {
                 key: nextKey++,
                 treatmentId: typeof item.treatmentId === 'string' ? item.treatmentId : item.treatmentId?._id,
                 treatmentEntryId: item.treatmentEntryId,
+                appointmentId: item.appointmentId ? String(item.appointmentId) : undefined,
+                origin: item.treatmentEntryId ? t('billing.fromChart') : undefined,
                 description: item.description,
                 quantity: String(item.quantity),
                 unitPrice: String(item.unitPrice),
                 discount: String(item.discount),
             })),
         );
-    }, [draft]);
+    }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // The chosen patient's appointments and not-yet-billed treatments.
     useEffect(() => {
         if (!patientId) {
-            setUnbilled([]);
+            setUnbilled(null);
             return;
         }
         dispatch(appointmentsActions.getPatientAppointments({ patientId, limit: 100 }));
@@ -160,12 +155,15 @@ const InvoiceEditorPage: React.FC = () => {
         navigate(`/billing/${id}`, { replace: true });
     }, [update.success]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const appointmentOptions = useMemo(
+    // Visits a typed line can belong to: the patient's held visits up to today.
+    const visitOptions = useMemo(
         () =>
-            (patientId && appointments.patientId === patientId ? appointments.list : []).map((appt) => ({
-                label: `${formatDate(appt.startTime)} ${formatTime(appt.startTime)} — ${appointmentLabel(appt)}`,
-                value: appt._id,
-            })),
+            (patientId && appointments.patientId === patientId ? appointments.list : [])
+                .filter((appt) => !['cancelled', 'no_show'].includes(appt.status) && new Date(appt.startTime) <= new Date())
+                .map((appt) => ({
+                    label: `${formatDate(appt.startTime)} ${formatTime(appt.startTime)} · ${staffName(appt.dentistId)}`,
+                    value: appt._id,
+                })),
         [appointments, patientId],
     );
 
@@ -181,34 +179,30 @@ const InvoiceEditorPage: React.FC = () => {
         });
 
     const billedHere = lines.map((l) => l.treatmentEntryId).filter(Boolean) as string[];
-    const available = unbilled.filter((e) => !billedHere.includes(e._id));
+    const available = (unbilled ?? []).filter((e) => !billedHere.includes(e._id));
 
-    const addFromTreatments = () => {
-        const chosen = available.filter((e) => picked.includes(e._id));
-        const catalogueOf = (e: TreatmentEntry) => (typeof e.treatmentId === 'object' ? e.treatmentId : undefined);
+    const addFromTreatments = (chosen: TreatmentEntry[]) => {
         const newLines: Line[] = chosen.map((e) => {
-            const fromCatalogue = catalogueOf(e);
-            const ownPrice = e.cost != null && (e.currency ?? currency) === currency;
-            const price = ownPrice
-                ? e.cost
-                : fromCatalogue?.price?.currency === currency
-                  ? fromCatalogue.price.amount
-                  : undefined;
+            const fromCatalogue = typeof e.treatmentId === 'object' ? e.treatmentId : undefined;
+            // A treatment-plan item carries the discount agreed on the estimate.
+            const { price, discount } = entryPrice(e, currency);
             const teeth = teethLabel(e.teeth);
+            const visit = e.appointmentId && typeof e.appointmentId === 'object' ? e.appointmentId : null;
             return {
                 key: nextKey++,
                 treatmentEntryId: e._id,
                 treatmentId: fromCatalogue?._id,
+                appointmentId: visit?._id,
+                origin: visit
+                    ? t('billing.visitOf', { date: formatDate(visit.startTime), dentist: staffName(e.dentistId) })
+                    : t('billing.fromChart'),
                 description: teeth ? `${e.treatmentName} — ${teeth}` : e.treatmentName,
                 quantity: '1',
                 unitPrice: price != null ? String(price) : '',
-                // A treatment-plan item carries the discount agreed on the estimate.
-                discount: ownPrice && e.discount ? String(e.discount) : '0',
+                discount: String(discount),
             };
         });
         setLines((prev) => [...prev.filter((l) => l.description.trim() || l.unitPrice.trim()), ...newLines]);
-        setPicked([]);
-        setPickerOpen(false);
     };
 
     // Same rounding as the server (whole minor units per line).
@@ -242,6 +236,8 @@ const InvoiceEditorPage: React.FC = () => {
         const items: InvoiceItemInput[] = lines.map((l) => ({
             treatmentId: l.treatmentId,
             treatmentEntryId: l.treatmentEntryId,
+            // A chart line's visit is its entry's (the server knows it); a typed line's is chosen.
+            appointmentId: l.treatmentEntryId ? undefined : l.appointmentId,
             description: l.description.trim(),
             quantity: num(l.quantity),
             unitPrice: num(l.unitPrice),
@@ -255,7 +251,6 @@ const InvoiceEditorPage: React.FC = () => {
             dispatch(
                 billingActions.createInvoice({
                     patientId,
-                    appointmentId: appointmentId || undefined,
                     items,
                     dueDate: dueDate || undefined,
                     notes: notes.trim() || undefined,
@@ -293,7 +288,6 @@ const InvoiceEditorPage: React.FC = () => {
                             value={patientId}
                             onChange={(value) => {
                                 setPatientId(value);
-                                setAppointmentId(null);
                                 // Lines billing the previous patient's treatments no longer apply.
                                 setLines((prev) => prev.filter((l) => !l.treatmentEntryId));
                             }}
@@ -301,22 +295,6 @@ const InvoiceEditorPage: React.FC = () => {
                             required
                             disabled={editing}
                             error={touched && !patientId}
-                        />
-                    </Grid>
-                    <Grid item xs={12} md={6}>
-                        <Autocomplete
-                            options={appointmentOptions}
-                            getOptionLabel={(option) => option.label}
-                            value={appointmentOptions.find((o) => o.value === appointmentId) || null}
-                            onChange={(_e, value) => setAppointmentId(value?.value || null)}
-                            disabled={!patientId || editing}
-                            renderInput={(params) => (
-                                <TextField
-                                    {...params}
-                                    label={t('billing.appointment')}
-                                    placeholder={patientId ? '' : t('billing.selectPatientFirst')}
-                                />
-                            )}
                         />
                     </Grid>
                     <Grid item xs={6} md={3}>
@@ -341,17 +319,20 @@ const InvoiceEditorPage: React.FC = () => {
                 </Grid>
             </Paper>
 
+            {unbilled && (
+                <UnbilledWorkPicker
+                    key={patientId ?? ''}
+                    entries={available}
+                    currency={currency}
+                    onAdd={addFromTreatments}
+                    initialVisitId={fromVisit}
+                />
+            )}
+
             <Paper sx={{ mb: 3 }}>
                 <Box sx={{ p: 2, display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="h6">{t('billing.lines')}</Typography>
                     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                        <Button
-                            startIcon={<TreatmentsIcon />}
-                            disabled={!available.length}
-                            onClick={() => setPickerOpen(true)}
-                        >
-                            {t('billing.addFromTreatments', { count: available.length })}
-                        </Button>
                         <Button startIcon={<AddIcon />} onClick={() => setLines((prev) => [...prev, emptyLine()])}>
                             {t('billing.addLine')}
                         </Button>
@@ -403,11 +384,31 @@ const InvoiceEditorPage: React.FC = () => {
                                                         size="small"
                                                         placeholder={t('billing.lineDescription')}
                                                         error={err?.description}
-                                                        helperText={line.treatmentEntryId ? t('billing.fromChart') : undefined}
+                                                        helperText={line.treatmentEntryId ? line.origin ?? t('billing.fromChart') : undefined}
                                                         inputProps={{ ...params.inputProps, maxLength: 300 }}
                                                     />
                                                 )}
                                             />
+                                            {!line.treatmentEntryId && visitOptions.length > 0 && (
+                                                // F16: a typed line can say which visit it is for (its dentist gets the commission).
+                                                <TextField
+                                                    select
+                                                    size="small"
+                                                    variant="standard"
+                                                    fullWidth
+                                                    sx={{ mt: 0.5 }}
+                                                    label={t('billing.lineVisit')}
+                                                    value={line.appointmentId ?? ''}
+                                                    onChange={(e) => setLine(line.key, { appointmentId: e.target.value || undefined })}
+                                                >
+                                                    <MenuItem value="">{t('billing.noVisit')}</MenuItem>
+                                                    {visitOptions.map((o) => (
+                                                        <MenuItem key={o.value} value={o.value}>
+                                                            {o.label}
+                                                        </MenuItem>
+                                                    ))}
+                                                </TextField>
+                                            )}
                                         </TableCell>
                                         <TableCell>
                                             <TextField
@@ -519,42 +520,6 @@ const InvoiceEditorPage: React.FC = () => {
                 )}
             </Box>
 
-            <Dialog open={pickerOpen} onClose={() => setPickerOpen(false)} maxWidth="sm" fullWidth>
-                <DialogTitle>{t('billing.unbilledTreatments')}</DialogTitle>
-                <DialogContent dividers>
-                    <List dense disablePadding>
-                        {available.map((e) => {
-                            const checked = picked.includes(e._id);
-                            return (
-                                <ListItemButton
-                                    key={e._id}
-                                    onClick={() =>
-                                        setPicked((prev) => (checked ? prev.filter((x) => x !== e._id) : [...prev, e._id]))
-                                    }
-                                >
-                                    <ListItemIcon sx={{ minWidth: 36 }}>
-                                        <Checkbox edge="start" checked={checked} tabIndex={-1} disableRipple />
-                                    </ListItemIcon>
-                                    <ListItemText
-                                        primary={`${e.treatmentName}${e.teeth.length ? ` — ${teethLabel(e.teeth)}` : ''}`}
-                                        secondary={`${formatDate(e.date)}${
-                                            e.cost != null ? ` · ${formatCurrency(e.cost, e.currency ?? currency)}` : ''
-                                        }`}
-                                    />
-                                </ListItemButton>
-                            );
-                        })}
-                    </List>
-                </DialogContent>
-                <DialogActions sx={{ px: 3, pb: 2 }}>
-                    <Button color="inherit" onClick={() => setPickerOpen(false)}>
-                        {t('common.cancel')}
-                    </Button>
-                    <Button variant="contained" disabled={!picked.length} onClick={addFromTreatments}>
-                        {t('billing.addSelected', { count: picked.length })}
-                    </Button>
-                </DialogActions>
-            </Dialog>
         </Box>
     );
 };

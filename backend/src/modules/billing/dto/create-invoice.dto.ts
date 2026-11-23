@@ -36,6 +36,16 @@ export class InvoiceItemDto {
     @IsMongoId()
     treatmentEntryId?: string;
 
+    @ApiPropertyOptional({ description: "F16: the visit of a typed line; a chart entry's line takes its entry's visit" })
+    @IsOptional()
+    @IsMongoId()
+    appointmentId?: string;
+
+    @ApiPropertyOptional({ description: "F16: who did the work (commission); defaults to the chart entry's dentist" })
+    @IsOptional()
+    @IsMongoId()
+    dentistId?: string;
+
     @ApiProperty({ example: 'Teeth cleaning' })
     @Trim()
     @IsNotEmpty()
@@ -73,10 +83,20 @@ export class CreateInvoiceDto {
     @IsMongoId()
     patientId: string;
 
-    @ApiPropertyOptional({ example: '507f1f77bcf86cd799439013' })
+    @ApiPropertyOptional({ example: '507f1f77bcf86cd799439013', description: 'A visit the invoice is for (older clients); see appointmentIds' })
     @IsOptional()
     @IsMongoId()
     appointmentId?: string;
+
+    @ApiPropertyOptional({
+        type: [String],
+        description: "F16: visits the invoice is for; the visits of its chart-entry lines are added on their own",
+    })
+    @IsOptional()
+    @IsArray()
+    @ArrayMaxSize(50)
+    @IsMongoId({ each: true })
+    appointmentIds?: string[];
 
     @ApiProperty({ type: [InvoiceItemDto], minItems: 1 })
     @IsArray()

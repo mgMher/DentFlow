@@ -31,6 +31,14 @@ export class InvoiceItem {
     @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'TreatmentEntry' })
     treatmentEntryId: Types.ObjectId;
 
+    /** F16: the visit this line's work was done in (from its chart entry, or chosen). */
+    @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Appointment' })
+    appointmentId: Types.ObjectId;
+
+    /** F16: who did it — commission goes by this (from the chart entry, or chosen for a typed line). */
+    @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' })
+    dentistId: Types.ObjectId;
+
     @Prop({ required: true, trim: true })
     description: string;
 
@@ -68,11 +76,16 @@ export class Invoice {
     })
     patientId: Types.ObjectId;
 
+    /** The only visit, when the invoice has exactly one (kept for older invoices and simple links). */
     @Prop({
         type: MongooseSchema.Types.ObjectId,
         ref: 'Appointment',
     })
     appointmentId: Types.ObjectId;
+
+    /** F16: every visit the invoice's lines come from (one invoice may bill several visits). */
+    @Prop({ type: [{ type: MongooseSchema.Types.ObjectId, ref: 'Appointment' }], default: [] })
+    appointmentIds: Types.ObjectId[];
 
     @Prop({ required: true, trim: true })
     invoiceNumber: string;
@@ -141,6 +154,7 @@ export class Invoice {
 }
 
 export const InvoiceSchema = SchemaFactory.createForClass(Invoice);
+InvoiceSchema.index({ clinicId: 1, appointmentIds: 1 });
 
 InvoiceSchema.index({ clinicId: 1, invoiceNumber: 1 }, { unique: true });
 InvoiceSchema.index({ clinicId: 1, status: 1 });

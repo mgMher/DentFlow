@@ -47,7 +47,7 @@ import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatte
 import { patientEmail, patientName, patientPhone, staffName } from '../../utils/references';
 import { PAYMENT_METHODS, fitsCurrency, minorDigits, paymentMethodKey } from '../../utils/billing';
 import { toLocalDateString } from '../../utils/dates';
-import { Payment, PaymentMethod, PaymentVoidType } from '../../types';
+import { InvoiceVisit, Payment, PaymentMethod, PaymentVoidType } from '../../types';
 import api from '../../api/axios';
 import { toast } from 'react-toastify';
 import { apiErrorMessage } from '../../utils/apiError';
@@ -178,6 +178,10 @@ const InvoiceDetailPage: React.FC = () => {
     }
 
     const currency = invoice.currency;
+    // F16: the visits it bills (older invoices: the one visit).
+    const visits = (invoice.appointmentIds?.length ? invoice.appointmentIds : invoice.appointmentId ? [invoice.appointmentId] : [])
+        .filter((v): v is InvoiceVisit => !!v && typeof v === 'object' && 'startTime' in v)
+        .sort((a, b) => a.startTime.localeCompare(b.startTime));
     const digits = minorDigits(currency);
     const money = (value: number) => formatCurrency(value, currency);
     const editor = can('manageBilling');
@@ -343,6 +347,25 @@ const InvoiceDetailPage: React.FC = () => {
                         <Typography variant="subtitle2" color="text.secondary">{t('patients.email')}</Typography>
                         <Typography sx={{ overflowWrap: 'anywhere' }}>{patientEmail(invoice.patientId)}</Typography>
                     </Grid>
+                    {visits.length > 0 && (
+                        <Grid item xs={12}>
+                            {/* F16: every visit the invoice bills. */}
+                            <Typography variant="subtitle2" color="text.secondary">
+                                {t('billing.visits', { count: visits.length })}
+                            </Typography>
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>
+                                {visits.map((v) => (
+                                    <Chip
+                                        key={v._id}
+                                        size="small"
+                                        variant="outlined"
+                                        label={t('billing.visitOf', { date: formatDate(v.startTime), dentist: staffName(v.dentistId as never) })}
+                                        onClick={() => navigate(`/appointments/${v._id}`)}
+                                    />
+                                ))}
+                            </Box>
+                        </Grid>
+                    )}
                 </Grid>
             </Paper>
 
@@ -361,7 +384,21 @@ const InvoiceDetailPage: React.FC = () => {
                         <TableBody>
                             {invoice.items.map((item, index) => (
                                 <TableRow key={index}>
-                                    <TableCell sx={{ overflowWrap: 'anywhere' }}>{item.description}</TableCell>
+                                    <TableCell sx={{ overflowWrap: 'anywhere' }}>
+                                        {item.description}
+                                        {(() => {
+                                            // F16: who did it — the line's dentist, else its visit's.
+                                            const dentist =
+                                                item.dentistId && typeof item.dentistId === 'object'
+                                                    ? item.dentistId
+                                                    : visits.find((v) => v._id === String(item.appointmentId ?? ''))?.dentistId;
+                                            return dentist ? (
+                                                <Typography variant="caption" color="text.secondary" component="div">
+                                                    {staffName(dentist as never)}
+                                                </Typography>
+                                            ) : null;
+                                        })()}
+                                    </TableCell>
                                     <TableCell align="center">{item.quantity}</TableCell>
                                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(item.unitPrice)}</TableCell>
                                     <TableCell align="right">{item.discount > 0 ? `${item.discount}%` : '—'}</TableCell>

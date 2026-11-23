@@ -545,6 +545,19 @@
       "cash": "Օրվա հաշվետվություն",
       "debtors": "Պարտապաններ",
       "fiscal": "ՀԴՄ կտրոններ"
+    },
+    "unbilledWork_one": "Չհաշվարկված աշխատանք ({{count}})",
+    "unbilledWork_other": "Չհաշվարկված աշխատանք ({{count}})",
+    "visitOf": "Այց {{date}} · {{dentist}}",
+    "noVisit": "Առանց այցի",
+    "lineVisit": "Այց (բժշկի կոմիսիայի համար)",
+    "visits_one": "Այց",
+    "visits_other": "Այցեր ({{count}})",
+    "visitBilling": "Հաշվարկ",
+    "visitState": {
+      "billed": "Հաշվարկված",
+      "partly": "Մասամբ հաշվարկված",
+      "unbilled": "Չհաշվարկված"
     }
   },
   "staff": {
@@ -1275,7 +1288,9 @@
     "refundTitle": "Վերադարձնել ավանսը",
     "refundMessage": "Վերադարձնե՞լ {{amount}} պացիենտին։ Գումարը կհանվի նրա հաշվից։",
     "applyCredit": "Օգտագործել ավանսը ({{amount}})",
-    "creditApplied": "{{amount}} վճարվեց ավանսից"
+    "creditApplied": "{{amount}} վճարվեց ավանսից",
+    "unbilled_one": "Դեռ հաշվարկված չէ ({{count}} աշխատանք)",
+    "unbilled_other": "Դեռ հաշվարկված չէ ({{count}} աշխատանք)"
   },
   "cash": {
     "title": "Օրվա հաշվետվություն",
@@ -1333,7 +1348,12 @@
     "lastPayment": "Վերջին վճարումը",
     "ofWhichCredit": "{{owed}} − {{credit}} ավանս",
     "days_one": "{{count}} օր",
-    "days_other": "{{count}} օր"
+    "days_other": "{{count}} օր",
+    "unbilledTitle": "Կատարված, բայց դեռ չհաշվարկված աշխատանք",
+    "unbilledItems_one": "{{count}} աշխատանք",
+    "unbilledItems_other": "{{count}} աշխատանք",
+    "since": "{{date}}-ից",
+    "unbilledColumn": "Չհաշվարկված"
   },
   "documents": {
     "tab": "Փաստաթղթեր և ռենտգեն",

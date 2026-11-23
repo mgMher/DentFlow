@@ -466,6 +466,10 @@ export interface InvoiceItem {
     treatmentId?: string | Treatment;
     /** The chart entry this line bills. */
     treatmentEntryId?: string;
+    /** F16: the visit the line's work was done in. */
+    appointmentId?: string;
+    /** F16: who did it (populated on read). */
+    dentistId?: string | { _id: string; firstName?: string; lastName?: string };
     description: string;
     quantity: number;
     unitPrice: number;
@@ -474,12 +478,22 @@ export interface InvoiceItem {
     total: number;
 }
 
+/** F16: a visit as an invoice shows it (populated with its dentist). */
+export interface InvoiceVisit {
+    _id: string;
+    startTime: string;
+    status?: AppointmentStatus;
+    dentistId?: string | { _id: string; firstName?: string; lastName?: string };
+}
+
 export interface Invoice {
     _id: string;
     clinicId: string;
     patientId: string | Patient;
     /** Populated by the API on read — a plain id on write. */
     appointmentId?: string | Appointment;
+    /** F16: every visit its lines come from. */
+    appointmentIds?: (string | InvoiceVisit)[];
     invoiceNumber: string;
     items: InvoiceItem[];
     subtotal: number;
@@ -581,6 +595,8 @@ export interface PatientAccount {
     credit: number;
     /** Positive: the patient owes; negative: the clinic holds their money. */
     balance: number;
+    /** F16: done work not invoiced yet (not part of the balance). */
+    unbilled?: { count: number; amount: number };
     openInvoices: {
         _id: string;
         invoiceNumber: string;
@@ -813,6 +829,8 @@ export interface Debtor {
     daysOld: number;
     overdue: boolean;
     lastPayment: string | null;
+    /** F16: done work not invoiced yet (major units). */
+    unbilled?: number;
     byAge: Record<DebtAgeBucket, number>;
 }
 
@@ -1186,5 +1204,14 @@ export interface VisitSummary {
         planItems: (TreatmentEntry & { planName: string | null })[];
     };
     note: VisitNote | null;
+    /** F16: how far the visit's work is billed. */
+    billing: 'none' | 'unbilled' | 'partly' | 'billed';
     invoices: { _id: string; invoiceNumber: string; status: string; currency: Currency; total: number; paid: number }[];
+}
+
+/** F16: GET /billing/unbilled-work — patients with done work not billed yet. */
+export interface UnbilledWorkReport {
+    currency: Currency;
+    totals: { patients: number; count: number; amount: number };
+    patients: { patient: Pick<Patient, '_id' | 'firstName' | 'lastName' | 'patronymic' | 'phone' | 'status'>; count: number; amount: number; oldestDate: string }[];
 }

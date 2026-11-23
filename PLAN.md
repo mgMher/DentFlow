@@ -270,7 +270,7 @@ built from treatment entries. Reports come after billing because they read billi
 | F13 | ✅ Platform super-admin (list clinics, support) — built 2026-11-16, see below | Needed to run the SaaS |
 | F14 | ✅ Appointment editing, quick new patient, "Arrived" status — built 2026-11-21, see below | Reception can't fix a booking or book a new caller |
 | F15 | ✅ Visit panel: chart, work done today, clinical note, finish → bill — built 2026-11-23, see below | Visit, chart and invoice are not one flow |
-| F16 | Invoices from unbilled work across visits — planned (review phase 1) | One invoice per visit only |
+| F16 | ✅ Invoices from unbilled work across visits — built 2026-11-23, see below | One invoice per visit only |
 
 ### F1 — Treatment plans — ✅ built 2026-11-12, branch `feat/f1-treatment-plans`
 
@@ -488,15 +488,18 @@ Decisions (agreed 2026-11-21 and 2026-11-23): the visit happens in a side panel 
 - [x] Tests: `test/e2e/visits.e2e-spec.ts` (6); browser walk in Armenian as a dentist (panel from the calendar, alerts, start, record a booked filling on 36 with surfaces, complete an accepted plan item, chart shows 36 filled, tooth drawer over the panel, note with unsaved-close guard, template saved and listed, finish → draft invoice, book next visit, phone width)
 - [ ] Not built: e-signature of the visit record; diagnosis codes (ICD-10) as a list (free text for now); reception is not notified of a new draft invoice (it is in Billing → Draft); prescriptions and consent forms (phase 4)
 
-### F16 — Invoices from unbilled work — planned
+### F16 — Invoices from unbilled work — ✅ built 2026-11-23, branch `feat/f16-invoices-across-visits` (stacked on F15)
 
 Decision (agreed 2026-11-21): an invoice takes any done, unbilled work of the patient from any of their visits; each line keeps its own visit, tooth and dentist; a visit can be split across invoices.
 
-- [ ] Invoice: `appointmentIds` (all the visits its lines come from) instead of one `appointmentId` (kept for old invoices, migrated); the form's "Visit" field becomes "Unbilled work" grouped by visit (date, dentist), tick lines or a whole visit
-- [ ] Lines keep `treatmentEntryId`, teeth and dentist; commission keeps using the line's dentist (unchanged rule: entry's dentist, else the visit's)
-- [ ] A visit's work can go to several invoices (one line → one live invoice, as today); a visit shows "billed / partly billed / unbilled"
-- [ ] Patient card and Debtors: "unbilled work" total next to the balance
-- [ ] Tests, docs, translations, browser walk
+- [x] **Invoice ↔ visits.** `appointmentIds` (every visit its lines come from; old invoices migrated from `appointmentId`, which stays for the single-visit case). Each line stores its `appointmentId` and `dentistId`: a chart line takes its entry's, a typed line may name a visit of this patient (checked) and a dentist. A draft's visits follow its lines when edited
+- [x] **Invoice form:** the "Visit" field is gone; after the patient is chosen, **Unbilled work** lists their done, unbilled work by visit ("Visit 22.11 · Dentist"; work without a visit last) — tick lines or a whole visit (half-ticked shows), "Add 2 · 45,000 ֏". Chart lines show their visit under the description; a typed line has a small "Visit (for the dentist's commission)" choice. `/billing/new?patientId=…&appointmentId=…` starts with that visit ticked
+- [x] **Invoice page:** "Visits (2)" with links; each line shows who did it (the line's dentist, else its visit's)
+- [x] **Commission** goes by line: the line's dentist, else its chart entry's, else its visit's, else the invoice's only visit's — one invoice billing two dentists' visits pays each their own lines
+- [x] **Billing state of a visit:** `GET /billing/patients/:id/visit-billing` (billed / partly / unbilled); a column on the patient's visits, a chip in the visit panel (`billing` in `GET /visits/:id`, which also finds invoices by any of their visits)
+- [x] **Unbilled totals:** the patient's account shows "Not billed yet (n items)" with its value next to the balance (not part of it); Debtors gets a "Not billed" column and a "Work done, not billed yet" list (`GET /billing/unbilled-work`, oldest first) with "Create invoice" per patient. Valued like the invoice form (own price less the plan discount, else the catalogue's)
+- [x] Tests: `test/e2e/invoices-across-visits.e2e-spec.ts` (4); browser walk in Armenian (two visits by two dentists, one visit fully and one partly into one invoice, a typed line on a visit, invoice page with visits and dentists, patient visits with billed / partly chips, account "not billed yet", debtors list)
+- [ ] Not built: invoice-level discount, VAT, editing an issued invoice (phase 2); a dentist per line chosen on chart lines (it is the entry's dentist)
 
 ---
 

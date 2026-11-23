@@ -13,6 +13,8 @@ import { STATUS_FROM_AMOUNTS } from './billing.service';
 import { ApplyCreditDto, TakePaymentDto } from './dto/account.dto';
 import { VoidPaymentDto } from './dto';
 import { FiscalService } from './fiscal.service';
+import { unbilledTotals } from './unbilled';
+import { TreatmentEntry, TreatmentEntryDocument } from '../dental-records/treatment-entry.schema';
 
 const PERSON = 'firstName lastName';
 type Id = Types.ObjectId;
@@ -48,6 +50,7 @@ export class AccountService {
         @InjectModel(Invoice.name) private readonly invoiceModel: Model<InvoiceDocument>,
         @InjectModel(Payment.name) private readonly paymentModel: Model<PaymentDocument>,
         @InjectModel(Patient.name) private readonly patientModel: Model<PatientDocument>,
+        @InjectModel(TreatmentEntry.name) private readonly entryModel: Model<TreatmentEntryDocument>,
         private readonly clinicRefs: ClinicRefsService,
         private readonly notifications: NotificationsService,
         private readonly fiscal: FiscalService,
@@ -56,9 +59,10 @@ export class AccountService {
     async getAccount(clinicId: Id, patientId: Id) {
         await this.clinicRefs.assertPatient(clinicId, patientId);
         const { currency } = await this.clinicRefs.localeOf(clinicId);
-        const [open, credits] = await Promise.all([
+        const [open, credits, unbilled] = await Promise.all([
             this.openInvoices(clinicId, patientId, currency),
             this.credits(clinicId, patientId, currency),
+            unbilledTotals(this.entryModel, new Types.ObjectId(String(clinicId)), [new Types.ObjectId(String(patientId))]),
         ]);
         const outstanding = open.reduce((s, i) => s + i.totalAmount - i.paidAmount, 0);
         const credit = credits.reduce((s, c) => s + c.amount, 0);
@@ -69,6 +73,8 @@ export class AccountService {
             credit: major(credit),
             /** Positive: the patient owes; negative: the clinic holds their money. */
             balance: major(outstanding - credit),
+            /** F16: done work not invoiced yet (major units; not part of the balance). */
+            unbilled: { count: unbilled[0]?.count ?? 0, amount: unbilled[0]?.amount ?? 0 },
             openInvoices: open.map((i) => ({
                 _id: i._id,
                 invoiceNumber: i.invoiceNumber,

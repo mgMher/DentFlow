@@ -152,10 +152,15 @@ export class ReportsService {
 
         const invoices = await this.invoiceModel
             .find({ _id: { $in: perInvoice.filter((p) => p._id).map((p) => p._id) }, clinicId })
-            .select('items appointmentId')
+            .select('items appointmentId appointmentIds')
             .lean();
         const entryIds = invoices.flatMap((i) => (i.items ?? []).map((it) => it.treatmentEntryId).filter(Boolean));
-        const appointmentIds = invoices.map((i) => i.appointmentId).filter(Boolean);
+        // F16: a line's own visit, and the invoice's visit(s).
+        const appointmentIds = invoices.flatMap((i) => [
+            i.appointmentId,
+            ...(i.appointmentIds ?? []),
+            ...(i.items ?? []).map((it) => it.appointmentId),
+        ]).filter(Boolean);
         const [entries, appointments] = await Promise.all([
             this.entryModel.find({ _id: { $in: entryIds }, clinicId }).select('dentistId treatmentId').lean(),
             this.appointmentModel.find({ _id: { $in: appointmentIds }, clinicId }).select('dentistId').lean(),
@@ -166,9 +171,9 @@ export class ReportsService {
 
         for (const invoice of invoices) {
             const paid = paidOf.get(String(invoice._id)) ?? 0;
-            const invoiceDentist = invoice.appointmentId
-                ? dentistOfAppointment.get(String(invoice.appointmentId))
-                : undefined;
+            // The invoice's own visit: the one it was made for, or its only one.
+            const soleVisit = invoice.appointmentId ?? (invoice.appointmentIds?.length === 1 ? invoice.appointmentIds[0] : undefined);
+            const invoiceDentist = soleVisit ? dentistOfAppointment.get(String(soleVisit)) : undefined;
             const items = invoice.items ?? [];
             const base = items.reduce((sum, it) => sum + (it.total || 0), 0);
             if (base <= 0) {
@@ -179,7 +184,12 @@ export class ReportsService {
                 const entry = item.treatmentEntryId ? entryById.get(String(item.treatmentEntryId)) : undefined;
                 lines.push({
                     invoiceId: String(invoice._id),
-                    dentistId: idOf(entry?.dentistId) ?? invoiceDentist,
+                    // F16: the line's dentist, else its chart entry's, else its visit's, else the invoice's visit's.
+                    dentistId:
+                        idOf(item.dentistId) ??
+                        idOf(entry?.dentistId) ??
+                        (item.appointmentId ? dentistOfAppointment.get(String(item.appointmentId)) : undefined) ??
+                        invoiceDentist,
                     treatmentId: idOf(item.treatmentId) ?? idOf(entry?.treatmentId),
                     description: item.description ?? '',
                     amount: (paid * (item.total || 0)) / base,

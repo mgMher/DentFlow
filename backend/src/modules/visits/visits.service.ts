@@ -91,7 +91,7 @@ export class VisitsService {
         const lineInvoices = work.map((e) => e.invoiceId).filter(Boolean) as Types.ObjectId[];
         const visitInvoices = seesMoney
             ? await this.invoiceModel
-                  .find({ clinicId, $or: [{ appointmentId: appointment._id }, { _id: { $in: lineInvoices } }] })
+                  .find({ clinicId, $or: [{ appointmentId: appointment._id }, { appointmentIds: appointment._id }, { _id: { $in: lineInvoices } }] })
                   .select('invoiceNumber status totalAmount paidAmount currency createdAt')
                   .sort({ createdAt: 1 })
                   .lean()
@@ -104,6 +104,8 @@ export class VisitsService {
             work: work.map((e) => (seesMoney ? e : { ...e, cost: undefined })),
             suggestions: { booked: bookedTreatments, planItems: planned },
             note,
+            // F16: how far this visit's work is billed.
+            billing: !work.length ? 'none' : work.every((w) => w.invoiceId) ? 'billed' : work.some((w) => w.invoiceId) ? 'partly' : 'unbilled',
             invoices: visitInvoices.map((i) => ({
                 _id: i._id,
                 invoiceNumber: i.invoiceNumber,

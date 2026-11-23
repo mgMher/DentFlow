@@ -321,6 +321,16 @@ const VisitContent: React.FC<VisitContentProps> = ({ appointmentId, mode, onClos
             <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
                 <Typography variant="subtitle1" fontWeight={700} sx={{ flex: 1 }}>
                     {t('visit.workToday')}
+                    {seesMoney && visit.billing !== 'none' && (
+                        // F16: how far this visit's work is billed.
+                        <Chip
+                            size="small"
+                            variant="outlined"
+                            sx={{ ml: 1, verticalAlign: 'middle' }}
+                            color={visit.billing === 'billed' ? 'success' : visit.billing === 'partly' ? 'warning' : 'error'}
+                            label={t(`billing.visitState.${visit.billing}`)}
+                        />
+                    )}
                 </Typography>
                 {canChart && held && (
                     <Button size="small" startIcon={<AddIcon />} onClick={() => setAddWork({})}>

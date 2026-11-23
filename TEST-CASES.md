@@ -898,6 +898,25 @@ A dentist, reception, an assistant and an admin; a patient with an allergy, a co
 | VP-16 | Print | Print visit record | Own window: clinic, patient, date, dentist, note, work, signatures | Not walked (print window) |
 | VP-17 | Phone | 375 px | Panel full width; tabs scroll | PASS (browser) |
 
+## 38. F16 — invoices from unbilled work across visits
+
+A patient with two finished visits by two dentists: visit 1 a filling (36) and an anaesthesia, visit 2 a hygiene.
+
+| ID | What to test | Steps | Expected | Status |
+|---|---|---|---|---|
+| IV-01 | Unbilled work by visit | New invoice → choose the patient | "Unbilled work (3)" grouped "Visit 22.11 · dentist"; prices | PASS (browser + e2e) |
+| IV-02 | Tick a visit / a line | Tick visit 2, then the filling of visit 1 | Visit 1 half-ticked; "Add 2 · 45,000 ֏"; lines show their visit | PASS (browser) |
+| IV-03 | One invoice, two visits | Create and issue | Invoice page: "Visits (2)", each line with its dentist | PASS (browser + e2e) |
+| IV-04 | Visit states | Patient → visits | Visit 2 "Billed", visit 1 "Partly billed"; visit panel chip | PASS (browser + e2e) |
+| IV-05 | The rest later | New invoice for the anaesthesia | Visit 1 "Billed"; billing it again refused (`treatmentAlreadyBilled`) | PASS (e2e) |
+| IV-06 | Typed line on a visit | Add a line, choose visit 2 | Saved with the visit; its dentist shown and paid commission | PASS (browser + e2e) |
+| IV-07 | Wrong visit / dentist | API: another patient's visit or a receptionist as dentist | 404 | PASS (e2e) |
+| IV-08 | Draft follows its lines | Edit a draft adding work of another visit | Its visits now both | PASS (e2e) |
+| IV-09 | Commission per line | Pay an invoice with two dentists' work | Each dentist's commission from their own lines | PASS (e2e) |
+| IV-10 | Not billed yet | Patient → Billing | "Not billed yet (1 item) 3,000 ֏" next to the balance | PASS (browser + e2e) |
+| IV-11 | Reception's list | Billing → Debtors | "Work done, not billed yet" with Create invoice; "Not billed" column on debtors | PASS (browser + e2e) |
+| IV-12 | Old invoices | Invoice made before F16 with one visit | Shows that visit (migrated into `appointmentIds`) | Migration only (not walked) |
+
 ---
 
 ## Known gaps (not bugs — not yet built)
