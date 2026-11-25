@@ -41,7 +41,7 @@ r = await call('GET', '/reports/dashboard', { token: A });
 check('assistant: no invoices, no revenue', r.data.invoices === undefined && r.data.monthRevenue === undefined, r.data);
 
 // ── Data: one catalogue treatment done by dOne, billed and paid ───────────
-const filling = (await call('POST', '/treatments', { token: T, body: { name: 'Composite filling', category: 'general', code: `CF${u}`.slice(0, 20), price: { amount: 20000, currency: 'AMD' } } })).data;
+const filling = (await call('POST', '/treatments', { token: T, body: { name: 'Composite filling', code: `CF${u}`.slice(0, 20), price: { amount: 20000, currency: 'AMD' } } })).data;
 r = await call('POST', `/dental-records/${p._id}/treatment-entry`, { token: D, body: { teeth: [16], treatmentId: filling._id, treatmentName: 'Composite filling' } });
 const entry = r.data;
 check('dentist records a done treatment', r.status === 201 && entry?.status === 'done', r.body);

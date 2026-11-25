@@ -94,7 +94,7 @@ export class ClinicRefsService {
     async getTreatment(clinicId: Id, treatmentId: Id) {
         const treatment = await this.treatmentModel
             .findOne({ _id: toObjectId(treatmentId), clinicId: toObjectId(clinicId) })
-            .select('name toothStatus price isActive')
+            .select('name toothStatus price isActive unit')
             .lean();
         if (!treatment) {
             throw new NotFoundException(errorBody('treatmentNotFound', 'Treatment not found'));

@@ -265,18 +265,30 @@ export interface Appointment {
 }
 
 // Treatment types
-export type TreatmentCategory =
-    | 'general' | 'surgical' | 'cosmetic' | 'orthodontic'
-    | 'endodontic' | 'periodontic' | 'prosthodontic'
-    | 'pediatric' | 'diagnostic' | 'preventive';
+/** F19: a clinic's own category, in the order the admin set. */
+export interface TreatmentCategory {
+    _id: string;
+    name: string;
+    order: number;
+    isActive: boolean;
+    key?: string;
+    treatmentCount?: number;
+}
+
+/** F19: what one unit of the price covers; sets the quantity from the teeth chosen. */
+export type PriceUnit = 'tooth' | 'jaw' | 'visit';
 
 export interface Treatment {
     _id: string;
     clinicId: string;
+    /** In the clinic's language; the only name shown (F19). */
     name: string;
+    /** Translations, for search only. */
+    nameEn?: string;
     nameHy?: string;
     nameRu?: string;
-    category: TreatmentCategory;
+    categoryId?: string;
+    unit?: PriceUnit;
     description?: string;
     code?: string;
     duration: number;
@@ -1035,8 +1047,6 @@ export interface TreatmentReport extends ReportRange {
     rows: {
         treatmentId?: string;
         name: string;
-        nameHy?: string;
-        nameRu?: string;
         code?: string;
         done: number;
         collected?: number;

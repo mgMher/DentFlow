@@ -1,215 +1,34 @@
 import { ConflictException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, FilterQuery, Model, Types } from 'mongoose';
-import { Treatment, TreatmentDocument, TreatmentCategory, CODE_INDEX } from './treatment.schema';
+import { Treatment, TreatmentDocument, CODE_INDEX, PriceUnit } from './treatment.schema';
+import { TreatmentCategory, TreatmentCategoryDocument } from './treatment-category.schema';
+import { DEFAULT_CATALOG, DEFAULT_SECTIONS, DefaultSection, LEGACY_SECTIONS, LEGACY_UNITS, namesFor } from './default-catalog';
 import { ToothStatus } from 'src/modules/dental-records/dental-record.schema';
 import { runOnce } from 'src/common/migrations/run-once';
 import { Currency, errorBody, escapeRegex } from 'src/common/utils';
-import { CreateTreatmentDto, UpdateTreatmentDto, QueryTreatmentDto } from './dto';
+import {
+    CreateTreatmentDto,
+    UpdateTreatmentDto,
+    QueryTreatmentDto,
+    CreateCategoryDto,
+    UpdateCategoryDto,
+    ReorderCategoriesDto,
+} from './dto';
 
-interface DefaultTreatment {
-    name: string;
-    nameHy: string;
-    nameRu: string;
-    category: TreatmentCategory;
-    code: string;
-    duration: number;
-    price: { amount: number; currency: Currency };
-    toothStatus?: ToothStatus;
-}
-
-const DEFAULT_TREATMENTS: DefaultTreatment[] = [
-    {
-        name: 'Dental Examination',
-        nameHy: '\u0531\u057f\u0561\u0574\u0576\u0561\u0562\u0578\u0582\u056a\u0561\u056f\u0561\u0576 \u0566\u0576\u0576\u0578\u0582\u0574',
-        nameRu: '\u0421\u0442\u043e\u043c\u0430\u0442\u043e\u043b\u043e\u0433\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043e\u0441\u043c\u043e\u0442\u0440',
-        category: TreatmentCategory.DIAGNOSTIC,
-        code: 'D0150',
-        duration: 20,
-        price: { amount: 5000, currency: Currency.AMD },
-    },
-    {
-        name: 'Dental X-Ray (Periapical)',
-        nameHy: '\u054c\u0565\u0576\u057f\u0563\u0565\u0576 (\u057a\u0565\u0580\u056b\u0561\u057a\u056b\u056f\u0561\u056c)',
-        nameRu: '\u0420\u0435\u043d\u0442\u0433\u0435\u043d (\u043f\u0435\u0440\u0438\u0430\u043f\u0438\u043a\u0430\u043b\u044c\u043d\u044b\u0439)',
-        category: TreatmentCategory.DIAGNOSTIC,
-        code: 'D0220',
-        duration: 10,
-        price: { amount: 3000, currency: Currency.AMD },
-    },
-    {
-        name: 'Panoramic X-Ray',
-        nameHy: '\u054a\u0561\u0576\u0578\u0580\u0561\u0574\u0561\u0575\u056b\u0576 \u057c\u0565\u0576\u057f\u0563\u0565\u0576',
-        nameRu: '\u041f\u0430\u043d\u043e\u0440\u0430\u043c\u043d\u044b\u0439 \u0441\u043d\u0438\u043c\u043e\u043a',
-        category: TreatmentCategory.DIAGNOSTIC,
-        code: 'D0330',
-        duration: 15,
-        price: { amount: 8000, currency: Currency.AMD },
-    },
-    {
-        name: 'Professional Teeth Cleaning',
-        nameHy: '\u0544\u0561\u057d\u0576\u0561\u0563\u056b\u057f\u0561\u056f\u0561\u0576 \u0561\u057f\u0561\u0574\u0576\u0565\u0580\u056b \u0574\u0561\u0584\u0580\u0578\u0582\u0574',
-        nameRu: '\u041f\u0440\u043e\u0444\u0435\u0441\u0441\u0438\u043e\u043d\u0430\u043b\u044c\u043d\u0430\u044f \u0447\u0438\u0441\u0442\u043a\u0430 \u0437\u0443\u0431\u043e\u0432',
-        category: TreatmentCategory.PREVENTIVE,
-        code: 'D1110',
-        duration: 45,
-        price: { amount: 15000, currency: Currency.AMD },
-    },
-    {
-        name: 'Fluoride Treatment',
-        nameHy: '\u0556\u057f\u0578\u0580\u056b\u0564\u0561\u0575\u056b\u0576 \u0574\u0577\u0561\u056f\u0578\u0582\u0574',
-        nameRu: '\u0424\u0442\u043e\u0440\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u0435 \u0437\u0443\u0431\u043e\u0432',
-        category: TreatmentCategory.PREVENTIVE,
-        code: 'D1206',
-        duration: 15,
-        price: { amount: 5000, currency: Currency.AMD },
-    },
-    {
-        name: 'Dental Sealant (per tooth)',
-        nameHy: '\u0531\u057f\u0561\u0574\u056b \u056e\u0561\u056e\u056f\u0561\u057a\u0561\u057f\u0574\u0561\u0576 \u0576\u0575\u0578\u0582\u0569',
-        nameRu: '\u0413\u0435\u0440\u043c\u0435\u0442\u0438\u0437\u0430\u0446\u0438\u044f \u0444\u0438\u0441\u0441\u0443\u0440 (\u0437\u0430 \u0437\u0443\u0431)',
-        category: TreatmentCategory.PREVENTIVE,
-        code: 'D1351',
-        duration: 20,
-        price: { amount: 7000, currency: Currency.AMD },
-    },
-    {
-        name: 'Composite Filling (anterior)',
-        nameHy: '\u053f\u0578\u0574\u057a\u0578\u0566\u056b\u057f\u0561\u0575\u056b\u0576 \u056c\u0565\u0581\u0561\u057e\u0578\u0580\u0578\u0582\u0574 (\u0561\u057c\u057b\u0587\u056b)',
-        nameRu: '\u041a\u043e\u043c\u043f\u043e\u0437\u0438\u0442\u043d\u0430\u044f \u043f\u043b\u043e\u043c\u0431\u0430 (\u043f\u0435\u0440\u0435\u0434\u043d\u0438\u0439)',
-        category: TreatmentCategory.GENERAL,
-        code: 'D2330',
-        toothStatus: ToothStatus.FILLED,
-        duration: 30,
-        price: { amount: 15000, currency: Currency.AMD },
-    },
-    {
-        name: 'Composite Filling (posterior)',
-        nameHy: '\u053f\u0578\u0574\u057a\u0578\u0566\u056b\u057f\u0561\u0575\u056b\u0576 \u056c\u0565\u0581\u0561\u057e\u0578\u0580\u0578\u0582\u0574 (\u0570\u0565\u057f\u0587\u056b)',
-        nameRu: '\u041a\u043e\u043c\u043f\u043e\u0437\u0438\u0442\u043d\u0430\u044f \u043f\u043b\u043e\u043c\u0431\u0430 (\u0431\u043e\u043a\u043e\u0432\u043e\u0439)',
-        category: TreatmentCategory.GENERAL,
-        code: 'D2391',
-        toothStatus: ToothStatus.FILLED,
-        duration: 40,
-        price: { amount: 20000, currency: Currency.AMD },
-    },
-    {
-        name: 'Root Canal Treatment (anterior)',
-        nameHy: '\u0531\u0580\u0574\u0561\u057f\u0561\u056f\u0561\u0576 \u056e\u0578\u0580\u0561\u0576\u056b \u0562\u0578\u0582\u056a\u0578\u0582\u0574 (\u0561\u057c\u057b\u0587\u056b)',
-        nameRu: '\u041b\u0435\u0447\u0435\u043d\u0438\u0435 \u043a\u043e\u0440\u043d\u0435\u0432\u043e\u0433\u043e \u043a\u0430\u043d\u0430\u043b\u0430 (\u043f\u0435\u0440\u0435\u0434\u043d\u0438\u0439)',
-        category: TreatmentCategory.ENDODONTIC,
-        code: 'D3310',
-        toothStatus: ToothStatus.ROOT_CANAL,
-        duration: 60,
-        price: { amount: 35000, currency: Currency.AMD },
-    },
-    {
-        name: 'Root Canal Treatment (molar)',
-        nameHy: '\u0531\u0580\u0574\u0561\u057f\u0561\u056f\u0561\u0576 \u056e\u0578\u0580\u0561\u0576\u056b \u0562\u0578\u0582\u056a\u0578\u0582\u0574 (\u0561\u0572\u0578\u0580\u056b\u0584)',
-        nameRu: '\u041b\u0435\u0447\u0435\u043d\u0438\u0435 \u043a\u043e\u0440\u043d\u0435\u0432\u043e\u0433\u043e \u043a\u0430\u043d\u0430\u043b\u0430 (\u043c\u043e\u043b\u044f\u0440)',
-        category: TreatmentCategory.ENDODONTIC,
-        code: 'D3330',
-        toothStatus: ToothStatus.ROOT_CANAL,
-        duration: 90,
-        price: { amount: 50000, currency: Currency.AMD },
-    },
-    {
-        name: 'Simple Tooth Extraction',
-        nameHy: '\u0531\u057f\u0561\u0574\u056b \u057a\u0561\u0580\u0566 \u0570\u0565\u057c\u0561\u0581\u0578\u0582\u0574',
-        nameRu: '\u041f\u0440\u043e\u0441\u0442\u043e\u0435 \u0443\u0434\u0430\u043b\u0435\u043d\u0438\u0435 \u0437\u0443\u0431\u0430',
-        category: TreatmentCategory.SURGICAL,
-        code: 'D7140',
-        toothStatus: ToothStatus.MISSING,
-        duration: 30,
-        price: { amount: 10000, currency: Currency.AMD },
-    },
-    {
-        name: 'Surgical Tooth Extraction',
-        nameHy: '\u0531\u057f\u0561\u0574\u056b \u057e\u056b\u0580\u0561\u0562\u0578\u0582\u056a\u0561\u056f\u0561\u0576 \u0570\u0565\u057c\u0561\u0581\u0578\u0582\u0574',
-        nameRu: '\u0425\u0438\u0440\u0443\u0440\u0433\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u0443\u0434\u0430\u043b\u0435\u043d\u0438\u0435 \u0437\u0443\u0431\u0430',
-        category: TreatmentCategory.SURGICAL,
-        code: 'D7210',
-        toothStatus: ToothStatus.MISSING,
-        duration: 60,
-        price: { amount: 25000, currency: Currency.AMD },
-    },
-    {
-        name: 'Wisdom Tooth Extraction',
-        nameHy: '\u053b\u0574\u0561\u057d\u057f\u0578\u0582\u0569\u0575\u0561\u0576 \u0561\u057f\u0561\u0574\u056b \u0570\u0565\u057c\u0561\u0581\u0578\u0582\u0574',
-        nameRu: '\u0423\u0434\u0430\u043b\u0435\u043d\u0438\u0435 \u0437\u0443\u0431\u0430 \u043c\u0443\u0434\u0440\u043e\u0441\u0442\u0438',
-        category: TreatmentCategory.SURGICAL,
-        code: 'D7230',
-        toothStatus: ToothStatus.MISSING,
-        duration: 75,
-        price: { amount: 40000, currency: Currency.AMD },
-    },
-    {
-        name: 'Porcelain Crown',
-        nameHy: '\u0553\u0578\u0580\u0581\u0565\u056c\u0561\u0576\u0565 \u057a\u0561\u057f\u0575\u0561\u0576',
-        nameRu: '\u0424\u0430\u0440\u0444\u043e\u0440\u043e\u0432\u0430\u044f \u043a\u043e\u0440\u043e\u043d\u043a\u0430',
-        category: TreatmentCategory.PROSTHODONTIC,
-        code: 'D2740',
-        toothStatus: ToothStatus.CROWN,
-        duration: 60,
-        price: { amount: 80000, currency: Currency.AMD },
-    },
-    {
-        name: 'Dental Bridge (3 units)',
-        nameHy: '\u0531\u057f\u0561\u0574\u0576\u0561\u056f\u0561\u0574\u0578\u0582\u0580\u057b (3 \u0574\u056b\u0561\u057e\u0578\u0580)',
-        nameRu: '\u0417\u0443\u0431\u043d\u043e\u0439 \u043c\u043e\u0441\u0442 (3 \u0435\u0434\u0438\u043d\u0438\u0446\u044b)',
-        category: TreatmentCategory.PROSTHODONTIC,
-        code: 'D6240',
-        toothStatus: ToothStatus.BRIDGE,
-        duration: 90,
-        price: { amount: 150000, currency: Currency.AMD },
-    },
-    {
-        name: 'Teeth Whitening',
-        nameHy: '\u0531\u057f\u0561\u0574\u0576\u0565\u0580\u056b \u057d\u057a\u056b\u057f\u0561\u056f\u0578\u0582\u0574',
-        nameRu: '\u041e\u0442\u0431\u0435\u043b\u0438\u0432\u0430\u043d\u0438\u0435 \u0437\u0443\u0431\u043e\u0432',
-        category: TreatmentCategory.COSMETIC,
-        code: 'D9972',
-        duration: 60,
-        price: { amount: 40000, currency: Currency.AMD },
-    },
-    {
-        name: 'Dental Veneer (porcelain)',
-        nameHy: '\u054a\u0578\u0580\u0581\u0565\u056c\u0561\u0576\u0565 \u057e\u056b\u0576\u056b\u0580',
-        nameRu: '\u0424\u0430\u0440\u0444\u043e\u0440\u043e\u0432\u044b\u0439 \u0432\u0438\u043d\u0438\u0440',
-        category: TreatmentCategory.COSMETIC,
-        code: 'D2962',
-        toothStatus: ToothStatus.VENEER,
-        duration: 60,
-        price: { amount: 100000, currency: Currency.AMD },
-    },
-    {
-        name: 'Scaling and Root Planing (per quadrant)',
-        nameHy: '\u054d\u056f\u0565\u0575\u056c\u056b\u0576\u0563 \u0587 \u0561\u0580\u0574\u0561\u057f\u0561\u0574\u0561\u056f\u0565\u0580\u0587\u0578\u0582\u0569\u0575\u0561\u0576 \u0570\u0561\u0580\u0569\u0565\u0581\u0578\u0582\u0574',
-        nameRu: '\u0421\u043a\u0435\u0439\u043b\u0438\u043d\u0433 \u0438 \u043f\u043b\u0430\u043d\u0438\u0440\u043e\u0432\u043a\u0430 \u043a\u043e\u0440\u043d\u044f (\u0437\u0430 \u043a\u0432\u0430\u0434\u0440\u0430\u043d\u0442)',
-        category: TreatmentCategory.PERIODONTIC,
-        code: 'D4341',
-        duration: 45,
-        price: { amount: 20000, currency: Currency.AMD },
-    },
-    {
-        name: 'Orthodontic Braces (full)',
-        nameHy: '\u0548\u0582\u0572\u0572\u056b\u0579 \u0562\u0580\u0565\u056f\u0565\u057f\u0576\u0565\u0580 (\u056c\u056b\u0561\u0580\u056a\u0565\u0584)',
-        nameRu: '\u041e\u0440\u0442\u043e\u0434\u043e\u043d\u0442\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u0431\u0440\u0435\u043a\u0435\u0442\u044b (\u043f\u043e\u043b\u043d\u044b\u0435)',
-        category: TreatmentCategory.ORTHODONTIC,
-        code: 'D8080',
-        duration: 120,
-        price: { amount: 150000, currency: Currency.AMD },
-    },
-    {
-        name: 'Pediatric Dental Exam',
-        nameHy: '\u0544\u0561\u0576\u056f\u0561\u056f\u0561\u0576 \u0561\u057f\u0561\u0574\u0576\u0561\u0562\u0578\u0582\u056a\u0561\u056f\u0561\u0576 \u0566\u0576\u0576\u0578\u0582\u0574',
-        nameRu: '\u0414\u0435\u0442\u0441\u043a\u0438\u0439 \u0441\u0442\u043e\u043c\u0430\u0442\u043e\u043b\u043e\u0433\u0438\u0447\u0435\u0441\u043a\u0438\u0439 \u043e\u0441\u043c\u043e\u0442\u0440',
-        category: TreatmentCategory.PEDIATRIC,
-        code: 'D0145',
-        duration: 20,
-        price: { amount: 5000, currency: Currency.AMD },
-    },
-];
+/** Before F19: what the old default items did to a tooth, by their US code (for databases that never ran the backfill). */
+const LEGACY_TOOTH_STATUS: Record<string, ToothStatus> = {
+    D2330: ToothStatus.FILLED,
+    D2391: ToothStatus.FILLED,
+    D3310: ToothStatus.ROOT_CANAL,
+    D3330: ToothStatus.ROOT_CANAL,
+    D7140: ToothStatus.MISSING,
+    D7210: ToothStatus.MISSING,
+    D7230: ToothStatus.MISSING,
+    D2740: ToothStatus.CROWN,
+    D6240: ToothStatus.BRIDGE,
+    D2962: ToothStatus.VENEER,
+};
 
 @Injectable()
 export class TreatmentsService implements OnModuleInit {
@@ -217,6 +36,7 @@ export class TreatmentsService implements OnModuleInit {
 
     constructor(
         @InjectModel(Treatment.name) private readonly treatmentModel: Model<TreatmentDocument>,
+        @InjectModel(TreatmentCategory.name) private readonly categoryModel: Model<TreatmentCategoryDocument>,
         @InjectConnection() private readonly connection: Connection,
     ) {}
 
@@ -224,6 +44,161 @@ export class TreatmentsService implements OnModuleInit {
     async onModuleInit(): Promise<void> {
         await runOnce(this.connection, '2026-10-treatment-code-unique', this.logger, () => this.makeCodesUnique());
         await runOnce(this.connection, '2026-10-treatment-tooth-status', this.logger, () => this.backfillToothStatus());
+        await runOnce(this.connection, '2026-11-treatment-clinic-catalog', this.logger, () => this.migrateToClinicCatalog());
+    }
+
+    /**
+     * F19. Each clinic gets its own categories (the ten old fixed ones, named
+     * in its language); every treatment points at one, gets a price unit, and
+     * its name in the clinic's language becomes the main one (the old English
+     * name kept as `nameEn`). Plan items and chart work that still carry the
+     * old English name follow; invoices keep what was printed.
+     */
+    async migrateToClinicCatalog(): Promise<number> {
+        const raw = this.treatmentModel.collection;
+        const legacy = await raw.find({ $or: [{ category: { $exists: true } }, { unit: { $exists: false } }] }).toArray();
+        if (!legacy.length) return 0;
+
+        const clinics = await this.connection
+            .collection('clinics')
+            .find({ _id: { $in: [...new Set(legacy.map((t) => String(t.clinicId)))].map((id) => new Types.ObjectId(id)) } })
+            .project({ language: 1 })
+            .toArray();
+        const langOf = new Map(clinics.map((c) => [String(c._id), (c.language as string) ?? 'hy']));
+        const entries = this.connection.collection('treatmententries');
+
+        const byClinic = new Map<string, typeof legacy>();
+        for (const t of legacy) byClinic.set(String(t.clinicId), [...(byClinic.get(String(t.clinicId)) ?? []), t]);
+
+        for (const [clinic, items] of byClinic) {
+            const clinicId = new Types.ObjectId(clinic);
+            const lang = langOf.get(clinic) ?? 'hy';
+            const sections = await this.ensureSections(clinicId, LEGACY_SECTIONS, lang);
+            for (const t of items) {
+                const $set: Record<string, unknown> = {};
+                const $unset: Record<string, ''> = {};
+                if (t.category !== undefined) {
+                    const id = sections.get(t.category) ?? sections.get('general');
+                    if (id && !t.categoryId) $set.categoryId = id;
+                    $unset.category = '';
+                }
+                if (!t.unit) $set.unit = LEGACY_UNITS[t.code] ?? PriceUnit.TOOTH;
+                const field = lang === 'hy' ? 'nameHy' : lang === 'ru' ? 'nameRu' : undefined;
+                const translated: string | undefined = field ? t[field]?.trim() : undefined;
+                if (field && translated && translated !== t.name) {
+                    $set.name = translated;
+                    if (!t.nameEn) $set.nameEn = t.name;
+                    $unset[field] = '';
+                    await entries.updateMany(
+                        { clinicId, treatmentId: t._id, treatmentName: t.name },
+                        { $set: { treatmentName: translated } },
+                    );
+                }
+                await raw.updateOne({ _id: t._id }, { $set, ...(Object.keys($unset).length ? { $unset } : {}) });
+            }
+        }
+        return legacy.length;
+    }
+
+    /** The clinic's categories for these sections (made when missing, matched by key or name); key → id. */
+    private async ensureSections(clinicId: Types.ObjectId, sections: DefaultSection[], lang: string) {
+        const existing = await this.categoryModel.find({ clinicId }).lean();
+        let order = existing.reduce((max, c) => Math.max(max, c.order ?? 0), -1) + 1;
+        const out = new Map<string, Types.ObjectId>();
+        for (const section of sections) {
+            const name = namesFor(section.names, lang).name;
+            const found = existing.find((c) => c.key === section.key) ?? existing.find((c) => c.name.toLowerCase() === name.toLowerCase());
+            if (found) {
+                out.set(section.key, found._id as Types.ObjectId);
+                continue;
+            }
+            const made = await this.categoryModel.create({ clinicId, name, order: order++, key: section.key });
+            out.set(section.key, made._id as Types.ObjectId);
+        }
+        return out;
+    }
+
+    private async clinicLanguage(clinicId: Types.ObjectId): Promise<string> {
+        const clinic = await this.connection.collection('clinics').findOne({ _id: clinicId }, { projection: { language: 1 } });
+        return (clinic?.language as string) ?? 'hy';
+    }
+
+    // ── Categories ───────────────────────────────────────────────────────────
+
+    /** The clinic's categories in order, each with how many treatments use it. */
+    async listCategories(clinicId: Types.ObjectId) {
+        const [categories, counts] = await Promise.all([
+            this.categoryModel.find({ clinicId }).sort({ order: 1, _id: 1 }).lean(),
+            this.treatmentModel.aggregate<{ _id: Types.ObjectId; count: number }>([
+                { $match: { clinicId, categoryId: { $exists: true } } },
+                { $group: { _id: '$categoryId', count: { $sum: 1 } } },
+            ]),
+        ]);
+        const countOf = new Map(counts.map((c) => [String(c._id), c.count]));
+        return categories.map((c) => ({ ...c, treatmentCount: countOf.get(String(c._id)) ?? 0 }));
+    }
+
+    private async assertCategoryNameFree(clinicId: Types.ObjectId, name: string, exceptId?: Types.ObjectId) {
+        const taken = await this.categoryModel.exists({
+            clinicId,
+            name: new RegExp(`^${escapeRegex(name.trim())}$`, 'i'),
+            ...(exceptId ? { _id: { $ne: exceptId } } : {}),
+        });
+        if (taken) throw new ConflictException(errorBody('categoryNameTaken', `A category named ${name} already exists`));
+    }
+
+    private async getCategory(clinicId: Types.ObjectId, id: Types.ObjectId | string) {
+        const category = await this.categoryModel.findOne({ _id: id, clinicId });
+        if (!category) throw new NotFoundException(errorBody('categoryNotFound', 'Category not found'));
+        return category;
+    }
+
+    async createCategory(clinicId: Types.ObjectId, dto: CreateCategoryDto) {
+        await this.assertCategoryNameFree(clinicId, dto.name);
+        const last = await this.categoryModel.findOne({ clinicId }).sort({ order: -1 }).select('order').lean();
+        return this.categoryModel.create({ clinicId, name: dto.name, order: (last?.order ?? -1) + 1 });
+    }
+
+    async updateCategory(clinicId: Types.ObjectId, id: Types.ObjectId, dto: UpdateCategoryDto) {
+        const category = await this.getCategory(clinicId, id);
+        if (dto.name !== undefined) {
+            await this.assertCategoryNameFree(clinicId, dto.name, id);
+            category.name = dto.name;
+        }
+        if (dto.isActive !== undefined) category.isActive = dto.isActive;
+        return category.save();
+    }
+
+    /** The ids in their new order; ids left out keep their place after them. */
+    async reorderCategories(clinicId: Types.ObjectId, dto: ReorderCategoriesDto) {
+        const ids = [...new Set(dto.ids)];
+        const found = await this.categoryModel.countDocuments({ clinicId, _id: { $in: ids } });
+        if (found !== ids.length) throw new NotFoundException(errorBody('categoryNotFound', 'Category not found'));
+        const rest = await this.categoryModel
+            .find({ clinicId, _id: { $nin: ids } })
+            .sort({ order: 1, _id: 1 })
+            .select('_id')
+            .lean();
+        const all = [...ids, ...rest.map((c) => String(c._id))];
+        await this.categoryModel.bulkWrite(
+            all.map((id, order) => ({ updateOne: { filter: { _id: new Types.ObjectId(id), clinicId }, update: { $set: { order } } } })),
+        );
+        return this.listCategories(clinicId);
+    }
+
+    /** Only an empty category can go; one in use can be hidden instead. */
+    async deleteCategory(clinicId: Types.ObjectId, id: Types.ObjectId) {
+        await this.getCategory(clinicId, id);
+        const inUse = await this.treatmentModel.countDocuments({ clinicId, categoryId: id });
+        if (inUse) {
+            throw new ConflictException(errorBody('categoryInUse', `${inUse} treatments use this category`));
+        }
+        await this.categoryModel.deleteOne({ _id: id, clinicId });
+        return { deleted: true };
+    }
+
+    private async assertCategoryOf(clinicId: Types.ObjectId, categoryId?: string) {
+        if (categoryId) await this.getCategory(clinicId, categoryId);
     }
 
     /**
@@ -271,10 +246,10 @@ export class TreatmentsService implements OnModuleInit {
     /** Default catalogue items learn what they do to a tooth (filling → filled), by code. */
     private async backfillToothStatus(): Promise<number> {
         let changed = 0;
-        for (const item of DEFAULT_TREATMENTS.filter((t) => t.toothStatus)) {
+        for (const [code, toothStatus] of Object.entries(LEGACY_TOOTH_STATUS)) {
             const res = await this.treatmentModel.updateMany(
-                { code: item.code, isCustom: false, toothStatus: { $exists: false } },
-                { $set: { toothStatus: item.toothStatus } },
+                { code, isCustom: false, toothStatus: { $exists: false } },
+                { $set: { toothStatus } },
             );
             changed += res.modifiedCount;
         }
@@ -324,6 +299,7 @@ export class TreatmentsService implements OnModuleInit {
 
     async create(clinicId: Types.ObjectId, dto: CreateTreatmentDto): Promise<TreatmentDocument> {
         const { $set } = this.toUpdate(dto);
+        await this.assertCategoryOf(clinicId, dto.categoryId);
         await this.assertCodeFree(clinicId, dto.code);
         return this.guardCode(dto.code, () =>
             this.treatmentModel.create({ ...$set, clinicId, isCustom: dto.isCustom ?? true }),
@@ -333,16 +309,18 @@ export class TreatmentsService implements OnModuleInit {
     /**
      * Treatments for a clinic: search (name in any language, code,
      * description), category, active filter, pagination. Pickers ask for
-     * `isActive=true`; the catalogue page shows both.
+     * `isActive=true`; the catalogue page shows both. Sorted like the
+     * catalogue reads: by the clinic's category order, then code (101 before
+     * 1001), then name.
      */
     async findAll(clinicId: Types.ObjectId, query: QueryTreatmentDto) {
-        const { category, search, isActive, page = 1, limit = 20 } = query;
+        const { categoryId, search, isActive, page = 1, limit = 20 } = query;
         const skip = (page - 1) * limit;
 
         const filter: FilterQuery<TreatmentDocument> = { clinicId };
 
-        if (category) {
-            filter.category = category;
+        if (categoryId) {
+            filter.categoryId = new Types.ObjectId(categoryId);
         }
 
         if (typeof isActive === 'boolean') {
@@ -353,6 +331,7 @@ export class TreatmentsService implements OnModuleInit {
             const regex = new RegExp(escapeRegex(search.trim()), 'i');
             filter.$or = [
                 { name: regex },
+                { nameEn: regex },
                 { nameHy: regex },
                 { nameRu: regex },
                 { code: regex },
@@ -362,11 +341,21 @@ export class TreatmentsService implements OnModuleInit {
 
         const [treatments, total] = await Promise.all([
             this.treatmentModel
-                .find(filter)
-                .sort({ isActive: -1, category: 1, name: 1, _id: 1 })
-                .skip(skip)
-                .limit(limit)
-                .lean(),
+                .aggregate([
+                    { $match: filter },
+                    { $lookup: { from: 'treatment_categories', localField: 'categoryId', foreignField: '_id', as: '_cat' } },
+                    {
+                        $addFields: {
+                            _catOrder: { $ifNull: [{ $arrayElemAt: ['$_cat.order', 0] }, 1e9] },
+                            _noCode: { $cond: [{ $gt: ['$code', ''] }, 0, 1] },
+                        },
+                    },
+                    { $sort: { isActive: -1, _catOrder: 1, _noCode: 1, code: 1, name: 1, _id: 1 } },
+                    { $skip: skip },
+                    { $limit: limit },
+                    { $project: { _cat: 0, _catOrder: 0, _noCode: 0 } },
+                ])
+                .collation({ locale: 'en', numericOrdering: true }),
             this.treatmentModel.countDocuments(filter),
         ]);
 
@@ -403,6 +392,7 @@ export class TreatmentsService implements OnModuleInit {
         treatmentId: Types.ObjectId,
         dto: UpdateTreatmentDto,
     ): Promise<TreatmentDocument> {
+        await this.assertCategoryOf(clinicId, dto.categoryId);
         await this.assertCodeFree(clinicId, dto.code, treatmentId);
         const treatment = await this.guardCode(dto.code, () =>
             this.treatmentModel.findOneAndUpdate({ _id: treatmentId, clinicId }, this.toUpdate(dto), {
@@ -438,8 +428,9 @@ export class TreatmentsService implements OnModuleInit {
     }
 
     /**
-     * Seed default dental treatments for a clinic with an empty catalogue
-     * (also done on register).
+     * The default catalogue for a clinic with an empty one (also done on
+     * register): names in the clinic's language, its sections as the clinic's
+     * categories (made when missing).
      */
     async seedDefaultTreatments(clinicId: Types.ObjectId): Promise<{ created: number; message: string }> {
         const existingCount = await this.treatmentModel.countDocuments({ clinicId });
@@ -451,14 +442,22 @@ export class TreatmentsService implements OnModuleInit {
             };
         }
 
-        const treatments = DEFAULT_TREATMENTS.map((t) => ({
-            ...t,
-            clinicId,
-            isCustom: false,
-            isActive: true,
-        }));
-
-        const result = await this.treatmentModel.insertMany(treatments);
+        const lang = await this.clinicLanguage(clinicId);
+        const sections = await this.ensureSections(clinicId, DEFAULT_SECTIONS, lang);
+        const result = await this.treatmentModel.insertMany(
+            DEFAULT_CATALOG.map((item) => ({
+                ...namesFor(item.names, lang),
+                clinicId,
+                categoryId: sections.get(item.section),
+                code: item.code,
+                unit: item.unit,
+                duration: item.duration,
+                price: { amount: item.price, currency: Currency.AMD },
+                ...(item.toothStatus ? { toothStatus: item.toothStatus } : {}),
+                isCustom: false,
+                isActive: true,
+            })),
+        );
 
         return {
             created: result.length,

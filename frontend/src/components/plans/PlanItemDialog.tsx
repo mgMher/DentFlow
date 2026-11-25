@@ -26,9 +26,9 @@ import { ADD_PLAN_ITEM, treatmentPlansActions, UPDATE_PLAN_ITEM } from '../../st
 import { useHttpState } from '../../hooks';
 import { ToothStatus, ToothSurface, Treatment, TreatmentPlan, TreatmentPlanItem } from '../../types';
 import { staffRefId } from '../../utils/staff';
-import { localizedTreatmentName } from '../../utils/appointments';
+import { catalogName } from '../../utils/appointments';
 import { formatCurrency } from '../../utils/formatters';
-import { ALL_TEETH, TOOTH_STATUSES, surfaceKey, surfacesOf, toothStatusKey } from '../../utils/dental';
+import { ALL_TEETH, TOOTH_STATUSES, surfaceKey, surfacesOf, toothStatusKey, unitQuantity } from '../../utils/dental';
 import { netPrice } from '../../utils/plans';
 
 interface PlanItemDialogProps {
@@ -77,16 +77,17 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
         if (!open) return;
         http.clearError();
         setTouched(false);
-        setPicked(item ? catalogue.find((c) => c._id === idOf(item.treatmentId)) ?? null : null);
+        const found = item ? catalogue.find((c) => c._id === idOf(item.treatmentId)) ?? null : null;
+        setPicked(found);
         setTreatmentName(item?.treatmentName ?? '');
         setTeeth(item?.teeth ?? []);
         setSurfaces(item?.surfaces ?? []);
         setResultStatus(item?.resultStatus ?? '');
         setDentistId(idOf(item?.dentistId) ?? idOf(plan.dentistId) ?? '');
         setCost(item?.cost != null ? String(item.cost) : '');
-        setQuantity(String(item?.quantity ?? Math.max(item?.teeth?.length ?? 0, 1)));
-        // An existing item whose quantity differs from its teeth was set by hand.
-        setQuantityTouched(!!item && (item.quantity ?? 1) !== Math.max(item.teeth?.length ?? 0, 1));
+        setQuantity(String(item?.quantity ?? unitQuantity(found?.unit, item?.teeth)));
+        // An existing item whose quantity differs from its teeth (by its price unit) was set by hand.
+        setQuantityTouched(!!item && (item.quantity ?? 1) !== unitQuantity(found?.unit, item.teeth));
         setDiscount(String(item?.discount ?? 0));
         setStage(String(item?.stage ?? defaultStage));
         setNotes(item?.notes ?? '');
@@ -101,8 +102,9 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
     const pick = (treatment: Treatment | null) => {
         setPicked(treatment);
         if (!treatment) return;
-        setTreatmentName(localizedTreatmentName(treatment));
+        setTreatmentName(catalogName(treatment));
         if (treatment.price?.amount != null) setCost(String(treatment.price.amount));
+        if (!quantityTouched) setQuantity(String(unitQuantity(treatment.unit, teeth)));
         setResultStatus(treatment.toothStatus || '');
     };
 
@@ -157,12 +159,12 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
                             options={catalogue}
                             value={picked}
                             onChange={(_, value) => pick(value)}
-                            getOptionLabel={(tr) => localizedTreatmentName(tr)}
+                            getOptionLabel={(tr) => catalogName(tr)}
                             isOptionEqualToValue={(a, b) => a._id === b._id}
                             renderOption={(props, tr) => (
                                 <li {...props} key={tr._id}>
                                     <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: 2 }}>
-                                        <Typography variant="body2">{localizedTreatmentName(tr)}</Typography>
+                                        <Typography variant="body2">{catalogName(tr)}</Typography>
                                         {tr.price?.amount != null && (
                                             <Typography variant="body2" color="text.secondary">
                                                 {formatCurrency(tr.price.amount, tr.price.currency)}
@@ -195,7 +197,7 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
                             onChange={(_, value) => {
                                 const sorted = [...value].sort((a, b) => a - b);
                                 setTeeth(sorted);
-                                if (!quantityTouched) setQuantity(String(Math.max(sorted.length, 1)));
+                                if (!quantityTouched) setQuantity(String(unitQuantity(picked?.unit, sorted)));
                             }}
                             getOptionLabel={(n) => String(n)}
                             filterSelectedOptions
@@ -285,7 +287,7 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
                             inputProps={{ min: 1, max: 20, step: 1 }}
                         />
                     </Grid>
-                    <Grid item xs={5}>
+                    <Grid item xs={12} sm={5}>
                         <TextField
                             required
                             fullWidth
@@ -299,7 +301,7 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
                             InputProps={{ endAdornment: <InputAdornment position="end">{plan.currency}</InputAdornment> }}
                         />
                     </Grid>
-                    <Grid item xs={3}>
+                    <Grid item xs={6} sm={3}>
                         <TextField
                             required
                             fullWidth
@@ -312,11 +314,11 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
                                 setQuantity(e.target.value);
                             }}
                             error={touched && !quantityOk}
-                            helperText={teeth.length > 1 ? t('plans.perTooth') : undefined}
+                            helperText={picked ? t(`treatments.units.${picked.unit || 'tooth'}`) : teeth.length > 1 ? t('plans.perTooth') : undefined}
                             inputProps={{ min: 1, max: 100, step: 1 }}
                         />
                     </Grid>
-                    <Grid item xs={4}>
+                    <Grid item xs={6} sm={4}>
                         <TextField
                             fullWidth
                             size="small"

@@ -23,8 +23,8 @@ import { useHttpState } from '../../hooks';
 import { Currency, ToothStatus, ToothSurface, Treatment, TreatmentEntryStatus } from '../../types';
 import { staffRefId } from '../../utils/staff';
 import { toLocalDateString } from '../../utils/dates';
-import { localizedTreatmentName } from '../../utils/appointments';
-import { ALL_TEETH, TOOTH_STATUSES, surfaceKey, surfacesOf, toothStatusKey } from '../../utils/dental';
+import { catalogName } from '../../utils/appointments';
+import { ALL_TEETH, TOOTH_STATUSES, surfaceKey, surfacesOf, toothStatusKey, unitQuantity } from '../../utils/dental';
 
 const CURRENCIES: Currency[] = ['AMD', 'USD', 'RUB'];
 
@@ -134,8 +134,9 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
     const pick = (treatment: Treatment | null) => {
         setPicked(treatment);
         if (!treatment) return;
-        setTreatmentName(localizedTreatmentName(treatment));
+        setTreatmentName(catalogName(treatment));
         setCost(String(treatment.price?.amount ?? ''));
+        if (!quantityTouched) setQuantity(String(unitQuantity(treatment.unit, teeth)));
         setCurrency(treatment.price?.currency || clinicCurrency);
         setResultStatus(treatment.toothStatus || '');
         setNameError(false);
@@ -201,12 +202,12 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                     options={catalogue}
                     value={picked}
                     onChange={(_, value) => pick(value)}
-                    getOptionLabel={(tr) => localizedTreatmentName(tr)}
+                    getOptionLabel={(tr) => catalogName(tr)}
                     isOptionEqualToValue={(a, b) => a._id === b._id}
                     renderOption={(props, tr) => (
                         <li {...props} key={tr._id}>
                             <Box>
-                                <Typography variant="body2">{localizedTreatmentName(tr)}</Typography>
+                                <Typography variant="body2">{catalogName(tr)}</Typography>
                                 {tr.code && (
                                     <Typography variant="caption" color="text.secondary">
                                         {tr.code}
@@ -246,7 +247,7 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                     onChange={(_, value) => {
                         const sorted = [...value].sort((a, b) => a - b);
                         setTeeth(sorted);
-                        if (!quantityTouched) setQuantity(String(Math.max(sorted.length, 1)));
+                        if (!quantityTouched) setQuantity(String(unitQuantity(picked?.unit, sorted)));
                     }}
                     getOptionLabel={(n) => String(n)}
                     filterSelectedOptions
@@ -342,7 +343,7 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                 />
             </Grid>
 
-            <Grid item xs={5}>
+            <Grid item xs={12} sm={5}>
                 <TextField
                     fullWidth
                     size="small"
@@ -353,7 +354,7 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                     inputProps={{ min: 0, step: 'any' }}
                 />
             </Grid>
-            <Grid item xs={3}>
+            <Grid item xs={6} sm={3}>
                 <TextField
                     fullWidth
                     size="small"
@@ -364,10 +365,11 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                         setQuantityTouched(true);
                         setQuantity(e.target.value);
                     }}
+                    helperText={picked ? t(`treatments.units.${picked.unit || 'tooth'}`) : undefined}
                     inputProps={{ min: 1, max: 100, step: 1 }}
                 />
             </Grid>
-            <Grid item xs={4}>
+            <Grid item xs={6} sm={4}>
                 <TextField
                     select
                     fullWidth

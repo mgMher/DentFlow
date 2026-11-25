@@ -34,6 +34,7 @@ import { ChartType, isFdiTooth, isPermanentTooth, predecessorOf, teethFor, unive
 import { ClinicRefsService } from 'src/common/clinic-refs';
 import { runOnce } from 'src/common/migrations/run-once';
 import { errorBody } from 'src/common/utils';
+import { unitQuantity } from 'src/modules/treatments/treatment.schema';
 
 /** Quadrant, then position: the order teeth are listed in a chart. */
 const byChartPosition = (a: { toothNumber: number }, b: { toothNumber: number }) => {
@@ -602,8 +603,8 @@ export class DentalRecordsService implements OnModuleInit {
             resultStatus: dto.resultStatus ?? (treatment?.toothStatus as ToothStatus | undefined),
             notes: dto.notes,
             cost: dto.cost,
-            // F17: one unit per tooth unless told otherwise.
-            quantity: dto.quantity ?? Math.max(dto.teeth?.length ?? 0, 1),
+            // F17/F19: units from the treatment's price unit (tooth / jaw / visit) unless told otherwise.
+            quantity: dto.quantity ?? unitQuantity(treatment?.unit, dto.teeth),
             currency: dto.currency,
             date: dto.date ? new Date(dto.date) : now,
             createdBy: userId,

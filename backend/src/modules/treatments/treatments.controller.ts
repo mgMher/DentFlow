@@ -6,6 +6,7 @@ import {
     Param,
     Patch,
     Post,
+    Put,
     Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -13,8 +14,14 @@ import { Types } from 'mongoose';
 import { CurrentUser, Roles, Role } from 'src/common/decorators';
 import { ParseObjectIdPipe } from 'src/common/pipes';
 import { TreatmentsService } from './treatments.service';
-import { TreatmentCategory } from './treatment.schema';
-import { CreateTreatmentDto, UpdateTreatmentDto, QueryTreatmentDto } from './dto';
+import {
+    CreateTreatmentDto,
+    UpdateTreatmentDto,
+    QueryTreatmentDto,
+    CreateCategoryDto,
+    UpdateCategoryDto,
+    ReorderCategoriesDto,
+} from './dto';
 
 /** Role matrix (D5): prices and the catalogue belong to the clinic admin; everyone else views. */
 const CATALOG_EDITORS = [Role.CLINIC_ADMIN];
@@ -48,11 +55,50 @@ export class TreatmentsController {
         return this.treatmentsService.create(new Types.ObjectId(clinicId), dto);
     }
 
+    // ── The clinic's categories (F19); declared before `:id` routes ──────────
+
     @Get('categories')
-    @ApiOperation({ summary: 'List all available treatment categories' })
-    @ApiResponse({ status: 200, description: 'Array of category values' })
-    getCategories() {
-        return Object.values(TreatmentCategory);
+    @ApiOperation({ summary: "The clinic's treatment categories in order, with how many treatments use each" })
+    listCategories(@CurrentUser('clinicId') clinicId: string) {
+        return this.treatmentsService.listCategories(new Types.ObjectId(clinicId));
+    }
+
+    @Post('categories')
+    @Roles(...CATALOG_EDITORS)
+    @ApiOperation({ summary: 'Add a category (admin only)' })
+    @ApiResponse({ status: 409, description: 'Name already used (categoryNameTaken)' })
+    createCategory(@CurrentUser('clinicId') clinicId: string, @Body() dto: CreateCategoryDto) {
+        return this.treatmentsService.createCategory(new Types.ObjectId(clinicId), dto);
+    }
+
+    @Put('categories/order')
+    @Roles(...CATALOG_EDITORS)
+    @ApiOperation({ summary: 'Reorder categories (admin only)' })
+    reorderCategories(@CurrentUser('clinicId') clinicId: string, @Body() dto: ReorderCategoriesDto) {
+        return this.treatmentsService.reorderCategories(new Types.ObjectId(clinicId), dto);
+    }
+
+    @Patch('categories/:categoryId')
+    @Roles(...CATALOG_EDITORS)
+    @ApiOperation({ summary: 'Rename, hide or show a category (admin only)' })
+    @ApiResponse({ status: 409, description: 'Name already used (categoryNameTaken)' })
+    updateCategory(
+        @CurrentUser('clinicId') clinicId: string,
+        @Param('categoryId', ParseObjectIdPipe) id: Types.ObjectId,
+        @Body() dto: UpdateCategoryDto,
+    ) {
+        return this.treatmentsService.updateCategory(new Types.ObjectId(clinicId), id, dto);
+    }
+
+    @Delete('categories/:categoryId')
+    @Roles(...CATALOG_EDITORS)
+    @ApiOperation({ summary: 'Delete an empty category (admin only)' })
+    @ApiResponse({ status: 409, description: 'Treatments still use it (categoryInUse)' })
+    deleteCategory(
+        @CurrentUser('clinicId') clinicId: string,
+        @Param('categoryId', ParseObjectIdPipe) id: Types.ObjectId,
+    ) {
+        return this.treatmentsService.deleteCategory(new Types.ObjectId(clinicId), id);
     }
 
     @Get(':id')

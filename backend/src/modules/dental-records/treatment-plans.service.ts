@@ -4,6 +4,7 @@ import { Model, Types } from 'mongoose';
 import { Role } from 'src/common/decorators';
 import { ClinicRefsService } from 'src/common/clinic-refs';
 import { addDays, Currency, errorBody, roundMinor, toClinicDateString, toMajor, toMinor } from 'src/common/utils';
+import { unitQuantity } from 'src/modules/treatments/treatment.schema';
 import { ToothStatus } from './dental-record.schema';
 import { TreatmentEntry, TreatmentEntryDocument, TreatmentEntryStatus } from './treatment-entry.schema';
 import {
@@ -464,8 +465,8 @@ export class TreatmentPlansService {
             resultStatus: teeth.length ? dto.resultStatus ?? (treatment?.toothStatus as ToothStatus | undefined) : undefined,
             dentistId: dto.dentistId ? oid(dto.dentistId) : plan.dentistId,
             cost: dto.cost,
-            // F17: one unit per tooth unless told otherwise.
-            quantity: dto.quantity ?? Math.max(teeth.length, 1),
+            // F17/F19: units from the treatment's price unit (tooth / jaw / visit) unless told otherwise.
+            quantity: dto.quantity ?? unitQuantity(treatment?.unit, teeth),
             currency: plan.currency,
             discount: dto.discount ?? 0,
             stage: dto.stage ?? 1,

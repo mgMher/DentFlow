@@ -56,7 +56,7 @@ import {
     STATUS_TRANSITIONS,
     appointmentLabel,
     cancelReasonLabel,
-    localizedTreatmentName,
+    catalogName,
     statusKey,
 } from '../../utils/appointments';
 import { apiErrorMessage } from '../../utils/apiError';
@@ -376,7 +376,7 @@ const VisitContent: React.FC<VisitContentProps> = ({ appointmentId, mode, onClos
                         {suggestions.booked.map((tr: Treatment) => (
                             <Paper key={`b-${tr._id}`} variant="outlined" sx={{ p: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
                                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                                    <Typography variant="body2">{localizedTreatmentName(tr)}</Typography>
+                                    <Typography variant="body2">{catalogName(tr)}</Typography>
                                     <Typography variant="caption" color="text.secondary">
                                         {t('visit.bookedForVisit')}
                                     </Typography>

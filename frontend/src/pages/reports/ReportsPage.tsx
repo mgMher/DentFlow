@@ -36,7 +36,6 @@ import RevenueChart, { periodLabel } from '../../components/reports/RevenueChart
 import { useHttpState, usePermission } from '../../hooks';
 import { formatCurrency } from '../../utils/formatters';
 import { toLocalDateString } from '../../utils/dates';
-import { localizedTreatmentName } from '../../utils/appointments';
 import { paymentMethodKey } from '../../utils/billing';
 import { ReportGroupBy } from '../../types';
 import { useSearchParams } from 'react-router-dom';
@@ -288,7 +287,7 @@ const ReportsPage: React.FC = () => {
                     ...(withMoney ? [{ header: t('reports.collected'), type: 'money' as const }] : []),
                 ],
                 rows: tr.rows.map((r) => [
-                    r.name ? localizedTreatmentName({ name: r.name, nameHy: r.nameHy, nameRu: r.nameRu }) : t('reports.otherLines'),
+                    r.name ? r.name : t('reports.otherLines'),
                     r.code ?? null,
                     r.done,
                     ...(withMoney ? [r.collected ?? 0] : []),
@@ -568,7 +567,7 @@ const ReportsPage: React.FC = () => {
                                     {tr.rows.map((row) => (
                                         <TableRow key={row.treatmentId ?? `n:${row.name}`}>
                                             <TableCell>
-                                                {row.name ? localizedTreatmentName({ name: row.name, nameHy: row.nameHy, nameRu: row.nameRu }) : t('reports.otherLines')}
+                                                {row.name ? row.name : t('reports.otherLines')}
                                                 {row.code && (
                                                     <Typography component="span" variant="caption" color="text.secondary">
                                                         {' '}· {row.code}

@@ -34,7 +34,7 @@ import { treatmentsActions } from '../../store/treatments';
 import { LoadingSpinner, PageHeader, PatientPicker } from '../../components/ui';
 import { useHttpState } from '../../hooks';
 import { formatCurrency, formatDate, formatTime } from '../../utils/formatters';
-import { localizedTreatmentName } from '../../utils/appointments';
+import { catalogName } from '../../utils/appointments';
 import { staffName } from '../../utils/references';
 import UnbilledWorkPicker, { entryPrice } from '../../components/billing/UnbilledWorkPicker';
 import { teethLabel } from '../../utils/dental';
@@ -174,7 +174,7 @@ const InvoiceEditorPage: React.FC = () => {
     const pickCatalogue = (key: number, treatment: Treatment) =>
         setLine(key, {
             treatmentId: treatment._id,
-            description: localizedTreatmentName(treatment),
+            description: catalogName(treatment),
             // Only a price in the invoice currency can be used as is.
             unitPrice: treatment.price?.currency === currency ? String(treatment.price.amount) : '',
         });
@@ -368,11 +368,11 @@ const InvoiceEditorPage: React.FC = () => {
                                                 onChange={(_e, value) => {
                                                     if (value && typeof value === 'object') pickCatalogue(line.key, value);
                                                 }}
-                                                getOptionLabel={(tr) => (typeof tr === 'string' ? tr : localizedTreatmentName(tr))}
+                                                getOptionLabel={(tr) => (typeof tr === 'string' ? tr : catalogName(tr))}
                                                 renderOption={(props, tr) => (
                                                     <li {...props} key={tr._id}>
                                                         <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: 2 }}>
-                                                            <span>{localizedTreatmentName(tr)}</span>
+                                                            <span>{catalogName(tr)}</span>
                                                             <Typography variant="caption" color="text.secondary">
                                                                 {formatCurrency(tr.price.amount, tr.price.currency)}
                                                             </Typography>

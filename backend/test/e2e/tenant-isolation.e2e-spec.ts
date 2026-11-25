@@ -25,7 +25,7 @@ describe('Tenant isolation (e2e)', () => {
 
         aRoom = (await t.api.post('/schedule/rooms', A.token, { name: 'Alpha chair' })).data;
         aTreatment = (
-            await t.api.post('/treatments', A.token, { name: 'Alpha filling', category: 'general', price: { amount: 20000, currency: 'AMD' } })
+            await t.api.post('/treatments', A.token, { name: 'Alpha filling', price: { amount: 20000, currency: 'AMD' } })
         ).data;
         aAppointment = (
             await t.api.post('/appointments', A.token, {

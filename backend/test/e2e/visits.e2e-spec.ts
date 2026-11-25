@@ -16,7 +16,7 @@ describe('Visits (e2e)', () => {
         recep = await t.addStaff(C, 'receptionist');
         assistant = await t.addStaff(C, 'assistant');
         const list = (await t.api.get('/treatments?limit=100', C.token)).data;
-        catalogue = (list.data ?? list).filter((x: any) => x.price?.amount > 0);
+        catalogue = (list.data ?? list).filter((x: any) => x.price?.amount > 0 && x.unit === 'tooth'); // F19: priced per tooth
     });
     afterAll(() => t.close());
 

@@ -273,7 +273,7 @@ built from treatment entries. Reports come after billing because they read billi
 | F16 | ✅ Invoices from unbilled work across visits — built 2026-11-23, see below | One invoice per visit only |
 | F17 | ✅ Quick fixes: plan price × teeth, raw codes, typos and wording, Monday-first week, empty settings tab, own activity — built 2026-11-25, see below | Small things that look unfinished |
 | F18 | ✅ Tables and phone layout: actions never cut off, cards on phones — built 2026-11-25, see below | Actions hidden behind sideways scrolling |
-| F19 | Treatments in the clinic's language, Armenian default catalog, clinic categories — planned (review phase 2) | English name required, US codes |
+| F19 | ✅ Treatments in the clinic's language, Armenian default catalog with numbered codes, the clinic's own categories, price per tooth / jaw / visit — built 2026-11-26, see below | English name required, US codes |
 | F20 | Chart ↔ treatment plans as one, tooth drawings, several teeth at once, more conditions, ICD-10 — planned (review phase 2) | Two "planned" lists; abstract squares |
 | F21 | Patient card: alerts, balance, quick actions; patient list columns and filters — planned (review phase 2) | Reception works from the card |
 | F22 | Invoices (discount, tooth, number prefix, send) and clinic setup (logo, ՀՎՀՀ, bank, staff invite links, breaks and holidays, setup checklist) — planned (review phase 2) | Documents and onboarding |
@@ -561,6 +561,27 @@ Decisions (agreed 2026-11-25): row actions in a sticky last column; cards on pho
   - debtors' phone numbers are formatted.
 - [x] **Platform pages:** the "Remove admin", "Send reset" and "Reset two-factor" text buttons are now icon buttons with tooltips.
 - [x] **Tests:** no API change, and all e2e and unit tests still pass. Browser walk at 375 and 800px on 20 pages: no page scrolls sideways, no actions cell is cut off, cards open their row (an appointment opens the visit panel), and the invoice editor keeps its delete button pinned.
+
+### F19 — Treatments in the clinic's language — ✅ built 2026-11-26, branch `feat/f19-treatments-armenian` (stacked on F18)
+
+Decisions (agreed 2026-11-26): a treatment shows its name in the clinic's language everywhere (not the viewer's); each clinic has its own categories; a price is per tooth, per jaw or per visit; the default catalogue uses codes numbered by section.
+
+- [x] **One name.** `name` is now the name in the clinic's language, the only one shown: catalogue, pickers, plans, chart, invoices, reports. English, Russian and Armenian translations (`nameEn`, `nameRu`, `nameHy`, whichever aren't the clinic's language) are optional and used only for search. The catalogue no longer lists the other names under each item.
+- [x] **The clinic's own categories** (`treatment_categories`, `GET/POST /treatments/categories`, `PATCH/DELETE /treatments/categories/:id`, `PUT /treatments/categories/order`). The admin adds, renames, moves up or down, hides (not offered for new treatments; its treatments stay) and deletes them. A category with treatments can't be deleted (`categoryInUse`); names are unique per clinic regardless of case (`categoryNameTaken`); another clinic's category is refused (`categoryNotFound`). A treatment may have no category; it then goes last. The catalogue is sorted by category order, then code (101 before 1001), then name, and filters by category.
+- [x] **Price unit** (`unit`: `tooth` / `jaw` / `visit`). It sets the quantity of a plan item or chart entry from its teeth: one per tooth; one per jaw touched (upper or lower, baby teeth included); always one per visit. A quantity typed by hand still wins. The forms show the rule under Quantity ("One per jaw touched"), and the catalogue shows the price with its unit ("10,000 ֏ / jaw").
+- [x] **Default catalogue** (`default-catalog.ts`): 63 treatments in 9 sections:
+  - diagnostics and consultations (100s), fillings (200s), root canals (300s), surgery (400s), prosthetics (500s), implants (600s), orthodontics (700s), hygiene and whitening (800s), children (900s);
+  - realistic Yerevan prices in AMD, durations, what each does to a tooth;
+  - names in the clinic's language with the other two as translations. A new clinic gets it on registration, and "Add the standard catalogue" adds it to an empty one.
+- [x] **Existing clinics** (one-off migration `2026-11-treatment-clinic-catalog`):
+  - each clinic gets the ten old categories as its own, named in its language;
+  - each treatment points at one, and gets a unit by its old code (examination, panoramic X-ray, cleaning, fluoride, whitening, braces → per visit; scaling → per jaw; everything else per tooth);
+  - its Armenian name (Russian for a Russian clinic) becomes the main one, with the English name kept as `nameEn`;
+  - plan items and chart work still carrying the old English name follow; invoices keep what was printed;
+  - codes and prices are not touched. The demo seed uses the new catalogue.
+- [x] **Phone:** price, quantity and discount in the plan item dialog and the chart's treatment form no longer squeeze into one row on phones.
+- [x] Tests: `test/e2e/treatments-catalog.e2e-spec.ts` (5). One F15 test now picks a per-tooth item (the first catalogue item is a per-visit consultation). Browser walk in Armenian on a copy of the local dev database: the migration on 53 clinics (1,070 treatments, none left without a category or unit); the catalogue, edit dialog, category manager (add, move, hide, delete), a per-jaw plan item (16 + 26 → 1, + 36 → 2, 20,000 ֏) and cards at 375px.
+- [ ] Not built: pickers grouped by category; translations shown in the treatment list; a catalogue import from a spreadsheet; per-canal pricing for root canals (the default items are per number of canals)
 
 ---
 

@@ -501,7 +501,7 @@ export class ReportsService {
 
         const catalogue = await this.treatmentModel
             .find({ _id: { $in: [...rows.values()].map((row) => row.treatmentId).filter(Boolean) }, clinicId })
-            .select('name nameHy nameRu code category')
+            .select('name code')
             .lean();
         const byId = new Map(catalogue.map((t) => [String(t._id), t]));
 
@@ -511,10 +511,7 @@ export class ReportsService {
                 return {
                     treatmentId: row.treatmentId,
                     name: t?.name ?? row.name,
-                    nameHy: t?.nameHy,
-                    nameRu: t?.nameRu,
                     code: t?.code,
-                    category: t?.category,
                     done: row.done,
                     ...(withRevenue ? { collected: toMajor(Math.round(row.collected), r.currency) } : {}),
                 };

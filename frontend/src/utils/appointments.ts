@@ -48,17 +48,14 @@ export const CANCEL_REASONS = [
 export const statusKey = (status: string) =>
     `appointments.${status.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())}`;
 
-/** Catalogue name in the active UI language. */
-export const localizedTreatmentName = (treatment: Pick<Treatment, 'name' | 'nameHy' | 'nameRu'>): string => {
-    const lang = i18n.language;
-    return (lang === 'hy' && treatment.nameHy) || (lang === 'ru' && treatment.nameRu) || treatment.name;
-};
+/** F19: a catalogue item is called by its name in the clinic's language, whatever the UI language. */
+export const catalogName = (treatment: Pick<Treatment, 'name'>): string => treatment.name;
 
 /** What to call an appointment: its title, else its treatments, else its old free-text type. */
 export const appointmentLabel = (appt: Pick<Appointment, 'title' | 'treatmentIds' | 'treatmentType'>): string => {
     if (appt.title?.trim()) return appt.title;
     const treatments = (appt.treatmentIds || []).filter((x): x is Treatment => typeof x === 'object' && !!x);
-    if (treatments.length) return treatments.map(localizedTreatmentName).join(', ');
+    if (treatments.length) return treatments.map(catalogName).join(', ');
     return appt.treatmentType || i18n.t('appointments.visit');
 };
 

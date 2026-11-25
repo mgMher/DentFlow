@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
     IsEnum,
+    IsMongoId,
+    ValidateIf,
     IsIn,
     IsNotEmpty,
     IsNumber,
@@ -16,7 +18,7 @@ import { Transform, Type } from 'class-transformer';
 import { IsOptionalNotNull, Trim } from 'src/common/decorators';
 import { ToothStatus } from 'src/modules/dental-records/dental-record.schema';
 import { Currency } from 'src/common/utils';
-import { TreatmentCategory } from '../treatment.schema';
+import { PriceUnit } from '../treatment.schema';
 
 export class PriceDto {
     @ApiProperty({ example: 15000, description: 'Treatment price amount' })
@@ -31,7 +33,7 @@ export class PriceDto {
 }
 
 export class CreateTreatmentDto {
-    @ApiProperty({ example: 'Tooth Filling', description: 'Treatment name in English' })
+    @ApiProperty({ example: 'Կոմպոզիտային լցավորում', description: "Treatment name in the clinic's language (shown everywhere)" })
     @Trim()
     @IsNotEmpty()
     @IsString()
@@ -40,28 +42,37 @@ export class CreateTreatmentDto {
 
     // Optional text fields: an empty string clears the field on update.
 
-    @ApiPropertyOptional({ example: 'Ատամի լցավորում', description: 'Treatment name in Armenian' })
+    @ApiPropertyOptional({ example: 'Composite filling', description: 'English name (search only)' })
+    @Trim()
+    @IsOptional()
+    @IsString()
+    @MaxLength(200)
+    nameEn?: string;
+
+    @ApiPropertyOptional({ example: 'Ատամի լցավորում', description: 'Armenian name (search only)' })
     @Trim()
     @IsOptional()
     @IsString()
     @MaxLength(200)
     nameHy?: string;
 
-    @ApiPropertyOptional({ example: 'Пломбирование зуба', description: 'Treatment name in Russian' })
+    @ApiPropertyOptional({ example: 'Пломбирование зуба', description: 'Russian name (search only)' })
     @Trim()
     @IsOptional()
     @IsString()
     @MaxLength(200)
     nameRu?: string;
 
-    @ApiProperty({
-        enum: TreatmentCategory,
-        example: TreatmentCategory.GENERAL,
-        description: 'Treatment category',
-    })
-    @IsNotEmpty()
-    @IsEnum(TreatmentCategory)
-    category: TreatmentCategory;
+    @ApiPropertyOptional({ description: "One of the clinic's categories; an empty string clears it" })
+    @IsOptional()
+    @ValidateIf((_, value) => value !== '')
+    @IsMongoId()
+    categoryId?: string;
+
+    @ApiPropertyOptional({ enum: PriceUnit, default: PriceUnit.TOOTH, description: 'What one unit of the price covers' })
+    @IsOptionalNotNull()
+    @IsEnum(PriceUnit)
+    unit?: PriceUnit;
 
     @ApiPropertyOptional({ example: 'Composite resin filling for cavities', description: 'Treatment description' })
     @Trim()
@@ -70,7 +81,7 @@ export class CreateTreatmentDto {
     @MaxLength(2000)
     description?: string;
 
-    @ApiPropertyOptional({ example: 'D2140', description: 'Clinic code, unique per clinic (stored upper-case)' })
+    @ApiPropertyOptional({ example: '202', description: 'Clinic code, unique per clinic (stored upper-case)' })
     @Trim()
     @Transform(({ value }) => (typeof value === 'string' ? value.toUpperCase() : value))
     @IsOptional()

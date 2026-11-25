@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { useForm, Controller } from 'react-hook-form';
@@ -28,7 +28,10 @@ import {
     VisibilityOff as DeactivateIcon,
     Restore as ReactivateIcon,
     LibraryAdd as SeedIcon,
+    Category as CategoryIcon,
 } from '@mui/icons-material';
+import api from '../../api/axios';
+import TreatmentCategoriesDialog from '../../components/treatments/TreatmentCategoriesDialog';
 import { RootState } from '../../store';
 import { treatmentsActions, TreatmentInput } from '../../store/treatments';
 import {
@@ -42,18 +45,21 @@ import {
 } from '../../components/ui';
 import { useHttpState, usePermission } from '../../hooks';
 import { formatCurrency } from '../../utils/formatters';
-import { localizedTreatmentName } from '../../utils/appointments';
 import { TOOTH_STATUSES, toothStatusKey } from '../../utils/dental';
-import { TREATMENT_CATEGORIES } from '../../utils/constants';
-import { Currency, ToothStatus, Treatment, TreatmentCategory } from '../../types';
+import { Currency, PriceUnit, ToothStatus, Treatment, TreatmentCategory } from '../../types';
 
 const CURRENCIES: Currency[] = ['AMD', 'USD', 'RUB'];
+const UNITS: PriceUnit[] = ['tooth', 'jaw', 'visit'];
+type Lang = 'hy' | 'ru' | 'en';
+const NAME_FIELD = { en: 'nameEn', hy: 'nameHy', ru: 'nameRu' } as const;
 
 interface TreatmentForm {
     name: string;
+    nameEn: string;
     nameHy: string;
     nameRu: string;
-    category: TreatmentCategory;
+    categoryId: string;
+    unit: PriceUnit;
     code: string;
     duration: number;
     priceAmount: number;
@@ -62,18 +68,8 @@ interface TreatmentForm {
     description: string;
 }
 
-const CATEGORY_COLORS: Record<string, string> = {
-    general: '#3182CE',
-    surgical: '#E53E3E',
-    cosmetic: '#805AD5',
-    orthodontic: '#D69E2E',
-    endodontic: '#DD6B20',
-    periodontic: '#0B5E6E',
-    prosthodontic: '#38A169',
-    pediatric: '#D53F8C',
-    diagnostic: '#4A5568',
-    preventive: '#2F855A',
-};
+/** Category chips take a colour by their place in the clinic's list. */
+const CATEGORY_COLORS = ['#4A5568', '#3182CE', '#DD6B20', '#E53E3E', '#38A169', '#0B5E6E', '#D69E2E', '#2F855A', '#D53F8C', '#805AD5'];
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 
@@ -90,6 +86,9 @@ const TreatmentsPage: React.FC = () => {
 
     const { list: treatments, total } = useSelector((state: RootState) => state.treatments);
     const clinicCurrency = (useSelector((state: RootState) => state.clinic.clinic?.currency) as Currency) || 'AMD';
+    const clinicLang = ((useSelector((state: RootState) => state.clinic.clinic?.language) as Lang) || 'hy') as Lang;
+    /** F19: the main name is in the clinic's language; the other two are translations for search. */
+    const translationFields = (['en', 'hy', 'ru'] as Lang[]).filter((l) => l !== clinicLang).map((l) => NAME_FIELD[l]);
     const isLoading = useSelector((state: RootState) => state.http.loading.includes('GET_TREATMENTS'));
     const loadError = useSelector((state: RootState) => state.http.errors.find((e) => e.type === 'GET_TREATMENTS'));
     const create = useHttpState('CREATE_TREATMENT');
@@ -101,18 +100,32 @@ const TreatmentsPage: React.FC = () => {
     const [rowsPerPage, setRowsPerPage] = useState(20);
     const [searchInput, setSearchInput] = useState('');
     const [search, setSearch] = useState('');
-    const [category, setCategory] = useState<TreatmentCategory | 'all'>('all');
+    const [category, setCategory] = useState<string>('all');
+    const [categories, setCategories] = useState<TreatmentCategory[]>([]);
+    const [categoriesOpen, setCategoriesOpen] = useState(false);
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editing, setEditing] = useState<Treatment | null>(null);
     const [deactivateTarget, setDeactivateTarget] = useState<Treatment | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
 
+    const loadCategories = useCallback(() => {
+        api.get('/treatments/categories')
+            .then((res) => setCategories(res.data?.data ?? res.data ?? []))
+            .catch(() => setCategories([]));
+    }, []);
+
+    useEffect(loadCategories, [loadCategories]);
+
+    const categoryById = useMemo(() => new Map(categories.map((c, i) => [c._id, { ...c, color: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }])), [categories]);
+
     const blank: TreatmentForm = {
         name: '',
+        nameEn: '',
         nameHy: '',
         nameRu: '',
-        category: 'general',
+        categoryId: '',
+        unit: 'tooth',
         code: '',
         duration: 30,
         priceAmount: 0,
@@ -143,7 +156,7 @@ const TreatmentsPage: React.FC = () => {
                 page: page + 1,
                 limit: rowsPerPage,
                 search: search || undefined,
-                category: category === 'all' ? undefined : category,
+                categoryId: category === 'all' ? undefined : category,
                 isActive: statusFilter === 'all' ? undefined : statusFilter === 'active',
             }),
         );
@@ -159,7 +172,15 @@ const TreatmentsPage: React.FC = () => {
         update.clearSuccess();
         setDialogOpen(false);
         setEditing(null);
+        loadCategories();
     }, [create.success, update.success]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // The default catalogue brings its own categories.
+    useEffect(() => {
+        if (!seed.success) return;
+        seed.clearSuccess();
+        loadCategories();
+    }, [seed.success]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         if (!deactivate.success) return;
@@ -170,7 +191,7 @@ const TreatmentsPage: React.FC = () => {
     const openCreate = () => {
         create.clearError();
         setEditing(null);
-        reset(blank);
+        reset({ ...blank, categoryId: category !== 'all' ? category : '' });
         setDialogOpen(true);
     };
 
@@ -179,9 +200,11 @@ const TreatmentsPage: React.FC = () => {
         setEditing(treatment);
         reset({
             name: treatment.name,
+            nameEn: treatment.nameEn || '',
             nameHy: treatment.nameHy || '',
             nameRu: treatment.nameRu || '',
-            category: treatment.category,
+            categoryId: treatment.categoryId || '',
+            unit: treatment.unit || 'tooth',
             code: treatment.code || '',
             duration: treatment.duration,
             priceAmount: treatment.price.amount,
@@ -197,9 +220,9 @@ const TreatmentsPage: React.FC = () => {
         const optional = (value: string) => (editing ? value.trim() : value.trim() || undefined);
         const payload: TreatmentInput = {
             name: data.name.trim(),
-            nameHy: optional(data.nameHy),
-            nameRu: optional(data.nameRu),
-            category: data.category,
+            ...Object.fromEntries(translationFields.map((f) => [f, optional(data[f])])),
+            categoryId: optional(data.categoryId),
+            unit: data.unit,
             code: optional(data.code),
             duration: Number(data.duration),
             price: { amount: Number(data.priceAmount), currency: data.priceCurrency },
@@ -208,11 +231,6 @@ const TreatmentsPage: React.FC = () => {
         };
         if (editing) dispatch(treatmentsActions.updateTreatment({ id: editing._id, data: payload }));
         else dispatch(treatmentsActions.createTreatment(payload));
-    };
-
-    const otherNames = (tr: Treatment) => {
-        const shown = localizedTreatmentName(tr);
-        return [tr.name, tr.nameHy, tr.nameRu].filter((n) => n && n !== shown).join(' · ');
     };
 
     const filtered = !!search || category !== 'all' || statusFilter !== 'all';
@@ -225,29 +243,25 @@ const TreatmentsPage: React.FC = () => {
             card: 'title',
             cellSx: { minWidth: 200 },
             render: (tr) => (
-                <>
-                    <Typography variant="body2" fontWeight={600}>
-                        {localizedTreatmentName(tr)}
-                    </Typography>
-                    {otherNames(tr) && (
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 400 }}>
-                            {otherNames(tr)}
-                        </Typography>
-                    )}
-                </>
+                <Typography variant="body2" fontWeight={600}>
+                    {tr.name}
+                </Typography>
             ),
         },
         {
             key: 'category',
             label: t('treatments.category'),
-            render: (tr) => (
-                <Chip
-                    label={t(`treatments.${tr.category}`)}
-                    size="small"
-                    variant="outlined"
-                    sx={{ color: CATEGORY_COLORS[tr.category], borderColor: CATEGORY_COLORS[tr.category], fontWeight: 600 }}
-                />
-            ),
+            hideBelow: 'md',
+            render: (tr) => {
+                const c = tr.categoryId ? categoryById.get(tr.categoryId) : undefined;
+                return c ? (
+                    <Chip label={c.name} size="small" variant="outlined" sx={{ color: c.color, borderColor: c.color, fontWeight: 600, maxWidth: { xs: '100%', md: 220 } }} />
+                ) : (
+                    <Typography variant="body2" color="text.secondary">
+                        —
+                    </Typography>
+                );
+            },
         },
         {
             key: 'code',
@@ -270,7 +284,14 @@ const TreatmentsPage: React.FC = () => {
             align: 'right',
             nowrap: true,
             cellSx: { fontWeight: 600 },
-            render: (tr) => formatCurrency(tr.price.amount, tr.price.currency),
+            render: (tr) => (
+                <>
+                    {formatCurrency(tr.price.amount, tr.price.currency)}
+                    <Typography component="span" variant="caption" color="text.secondary" sx={{ fontWeight: 400, ml: 0.5 }}>
+                        {t(`treatments.perUnit.${tr.unit || 'tooth'}`)}
+                    </Typography>
+                </>
+            ),
         },
         {
             key: 'toothStatus',
@@ -332,20 +353,25 @@ const TreatmentsPage: React.FC = () => {
                         <ToggleButton value="inactive">{t('common.inactive')}</ToggleButton>
                     </ToggleButtonGroup>
                 </Box>
-                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                    {(['all', ...TREATMENT_CATEGORIES] as const).map((cat) => (
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {[{ _id: 'all', name: t('common.all') }, ...categories.filter((c) => c.isActive || c.treatmentCount)].map((cat) => (
                         <Chip
-                            key={cat}
-                            label={cat === 'all' ? t('common.all') : t(`treatments.${cat}`)}
+                            key={cat._id}
+                            label={cat.name}
                             size="small"
-                            variant={category === cat ? 'filled' : 'outlined'}
-                            color={category === cat ? 'primary' : 'default'}
+                            variant={category === cat._id ? 'filled' : 'outlined'}
+                            color={category === cat._id ? 'primary' : 'default'}
                             onClick={() => {
-                                setCategory(cat);
+                                setCategory(cat._id);
                                 setPage(0);
                             }}
                         />
                     ))}
+                    {canEdit && (
+                        <Button size="small" startIcon={<CategoryIcon />} onClick={() => setCategoriesOpen(true)} sx={{ ml: { sm: 'auto' } }}>
+                            {t('treatments.manageCategories')}
+                        </Button>
+                    )}
                 </Box>
             </Paper>
 
@@ -435,20 +461,36 @@ const TreatmentsPage: React.FC = () => {
                             </Alert>
                         )}
                         <Grid container spacing={2} sx={{ mt: 0 }}>
-                            {(['name', 'nameHy', 'nameRu'] as const).map((field) => (
-                                <Grid item xs={12} key={field}>
+                            <Grid item xs={12}>
+                                <Controller
+                                    name="name"
+                                    control={control}
+                                    rules={{ validate: (v) => !!v.trim() || t('validation.required') }}
+                                    render={({ field: f }) => (
+                                        <TextField
+                                            {...f}
+                                            fullWidth
+                                            required
+                                            label={t('treatments.nameLabel')}
+                                            error={!!errors.name}
+                                            helperText={errors.name?.message || t('treatments.nameHelper')}
+                                            inputProps={{ maxLength: 200 }}
+                                        />
+                                    )}
+                                />
+                            </Grid>
+                            {translationFields.map((field) => (
+                                <Grid item xs={12} sm={6} key={field}>
                                     <Controller
                                         name={field}
                                         control={control}
-                                        rules={field === 'name' ? { validate: (v) => !!v.trim() || t('validation.required') } : undefined}
                                         render={({ field: f }) => (
                                             <TextField
                                                 {...f}
                                                 fullWidth
-                                                required={field === 'name'}
+                                                size="small"
                                                 label={t(`treatments.${field}Label`)}
-                                                error={!!errors[field]}
-                                                helperText={errors[field]?.message}
+                                                helperText={t('treatments.translationHelper')}
                                                 inputProps={{ maxLength: 200 }}
                                             />
                                         )}
@@ -457,15 +499,18 @@ const TreatmentsPage: React.FC = () => {
                             ))}
                             <Grid item xs={12} sm={6}>
                                 <Controller
-                                    name="category"
+                                    name="categoryId"
                                     control={control}
                                     render={({ field }) => (
                                         <TextField {...field} select fullWidth label={t('treatments.category')}>
-                                            {TREATMENT_CATEGORIES.map((cat) => (
-                                                <MenuItem key={cat} value={cat}>
-                                                    {t(`treatments.${cat}`)}
-                                                </MenuItem>
-                                            ))}
+                                            <MenuItem value="">{t('treatments.noCategory')}</MenuItem>
+                                            {categories
+                                                .filter((c) => c.isActive || c._id === field.value)
+                                                .map((c) => (
+                                                    <MenuItem key={c._id} value={c._id}>
+                                                        {c.name}
+                                                    </MenuItem>
+                                                ))}
                                         </TextField>
                                     )}
                                 />
@@ -539,6 +584,21 @@ const TreatmentsPage: React.FC = () => {
                             </Grid>
                             <Grid item xs={12}>
                                 <Controller
+                                    name="unit"
+                                    control={control}
+                                    render={({ field }) => (
+                                        <TextField {...field} select fullWidth label={t('treatments.unit')} helperText={t(`treatments.units.${field.value}`)}>
+                                            {UNITS.map((u) => (
+                                                <MenuItem key={u} value={u}>
+                                                    {t(`treatments.unitOptions.${u}`)}
+                                                </MenuItem>
+                                            ))}
+                                        </TextField>
+                                    )}
+                                />
+                            </Grid>
+                            <Grid item xs={12}>
+                                <Controller
                                     name="toothStatus"
                                     control={control}
                                     render={({ field }) => (
@@ -588,11 +648,21 @@ const TreatmentsPage: React.FC = () => {
                 </form>
             </Dialog>
 
+            <TreatmentCategoriesDialog
+                open={categoriesOpen}
+                categories={categories}
+                onClose={() => setCategoriesOpen(false)}
+                onChanged={() => {
+                    loadCategories();
+                    setReloadKey((k) => k + 1);
+                }}
+            />
+
             <ConfirmDialog
                 open={!!deactivateTarget}
                 title={t('treatments.deactivateTitle')}
                 message={t('treatments.deactivateMessage', {
-                    name: deactivateTarget ? localizedTreatmentName(deactivateTarget) : '',
+                    name: deactivateTarget?.name ?? '',
                 })}
                 variant="danger"
                 confirmLabel={t('common.deactivate')}

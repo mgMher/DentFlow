@@ -438,16 +438,6 @@
     "code": "Code",
     "duration": "Duration",
     "price": "Price",
-    "general": "General",
-    "surgical": "Surgical",
-    "cosmetic": "Cosmetic",
-    "orthodontic": "Orthodontic",
-    "endodontic": "Endodontic",
-    "periodontic": "Periodontic",
-    "prosthodontic": "Prosthodontic",
-    "pediatric": "Pediatric",
-    "diagnostic": "Diagnostic",
-    "preventive": "Preventive",
     "description": "Description",
     "noTreatments": "No treatments found",
     "viewOnly": "Only the clinic admin can change the catalogue",
@@ -460,11 +450,47 @@
     "deactivateTitle": "Deactivate treatment?",
     "deactivateMessage": "\"{{name}}\" will be hidden from pickers. Past records keep it, and you can reactivate it later.",
     "emptyCatalogue": "The catalogue is empty",
-    "seedHint": "Start from the standard list of 20 treatments, then adjust names and prices.",
+    "seedHint": "Start from the standard catalogue (about 60 treatments with codes and prices), then adjust names and prices.",
     "seedDefaults": "Add the standard catalogue",
-    "nameLabel": "Name (English)",
+    "nameLabel": "Name",
     "nameHyLabel": "Name (Armenian)",
-    "nameRuLabel": "Name (Russian)"
+    "nameRuLabel": "Name (Russian)",
+    "nameHelper": "Shown everywhere: on the chart, in plans and on invoices",
+    "nameEnLabel": "Name (English)",
+    "translationHelper": "For search only",
+    "noCategory": "No category",
+    "manageCategories": "Categories",
+    "unit": "Price per",
+    "unitOptions": {
+      "tooth": "Tooth",
+      "jaw": "Jaw",
+      "visit": "Visit"
+    },
+    "units": {
+      "tooth": "One per tooth",
+      "jaw": "One per jaw touched",
+      "visit": "Once, whatever the teeth"
+    },
+    "perUnit": {
+      "tooth": "/ tooth",
+      "jaw": "/ jaw",
+      "visit": "/ visit"
+    },
+    "categories": {
+      "title": "Categories",
+      "hint": "The order, names and visibility of your categories. A category with treatments can be hidden but not deleted.",
+      "name": "Category name",
+      "count_one": "{{count}} treatment",
+      "count_other": "{{count}} treatments",
+      "hidden": "Hidden",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "hide": "Hide from new treatments",
+      "show": "Show again",
+      "inUse_one": "Used by {{count}} treatment; hide it instead",
+      "inUse_other": "Used by {{count}} treatments; hide it instead",
+      "new": "New category"
+    }
   },
   "billing": {
     "title": "Billing",
@@ -1065,7 +1091,10 @@
     "visitNotHeld": "A cancelled or missed visit has no clinical note",
     "templateAdminsOnly": "Only admins make clinic templates; save it as your own",
     "templateNotYours": "Only its owner (or an admin, for clinic templates) can change it",
-    "templateNotFound": "Template not found"
+    "templateNotFound": "Template not found",
+    "categoryNameTaken": "A category with this name already exists",
+    "categoryInUse": "Treatments still use this category; hide it instead",
+    "categoryNotFound": "Category not found"
   },
   "plans": {
     "tab": "Treatment plans",

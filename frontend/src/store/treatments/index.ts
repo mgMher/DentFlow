@@ -3,7 +3,7 @@ import { AxiosResponse } from 'axios';
 import api from '../../api/axios';
 import { httpActions } from '../http';
 import { apiErrorCode, apiErrorMessage } from '../../utils/apiError';
-import { Treatment, TreatmentCategory } from '../../types';
+import { Treatment } from '../../types';
 
 // ── Action Types ──────────────────────────────────────────────────────────────
 
@@ -21,7 +21,7 @@ export interface TreatmentsQuery {
     page?: number;
     limit?: number;
     search?: string;
-    category?: TreatmentCategory;
+    categoryId?: string;
     isActive?: boolean;
 }
 

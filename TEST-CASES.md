@@ -947,6 +947,22 @@ A patient with two finished visits by two dentists: visit 1 a filling (36) and a
 | TL-09 | Print | Print an invoice / cash report | No action buttons on paper | PASS (code review) |
 | TL-10 | Phone chrome | Any page at 375px | Language picker shows the flag only; stat tiles compact; calendar month row wraps with "Today" visible | PASS (browser) |
 
+
+## 41. F19 — treatments in the clinic's language
+
+| ID | What to test | Steps | Expected | Status |
+|---|---|---|---|---|
+| TC-01 | New clinic catalogue | Register a clinic, open Treatments | 63 items in 9 categories, Armenian names, codes 101…906, prices with their unit ("5,000 ֏ / visit") | PASS (e2e + browser) |
+| TC-02 | One name | Open the catalogue, a plan and the chart with the UI in Russian | Treatment names stay in the clinic's language; no second name under each item | PASS (code review) |
+| TC-03 | Search by translation | Search "wisdom" or «мудрости» | The two wisdom-tooth items (403, 404) | PASS (e2e) |
+| TC-04 | Russian clinic | Clinic language Russian, add the standard catalogue | Names in Russian, Armenian and English as translations; categories in Russian | PASS (e2e) |
+| TC-05 | Categories | Treatments → Categories: add, rename, move up, hide, delete | Each change shows at once in the chips and the list; a hidden category is greyed out and not offered in the form | PASS (browser) |
+| TC-06 | Category in use | Delete a category with treatments | Delete is greyed out ("Used by n treatments; hide it instead"); the API answers `categoryInUse` | PASS (browser + e2e) |
+| TC-07 | Duplicate name | Add "laser" when "Laser" exists | "A category with this name already exists" | PASS (e2e) |
+| TC-08 | Per jaw | Plan item "Scaling (one jaw)" on 16 + 26, then add 36 | Quantity 1, then 2; total 20,000 ֏ | PASS (browser + e2e) |
+| TC-09 | Per visit / per tooth | Consultation on three teeth; filling on three teeth | Quantity 1; quantity 3 | PASS (e2e) |
+| TC-10 | Existing clinic | Start the API on an old database | Each clinic gets its 10 categories; names become Armenian (English kept for search); units set; planned chart work with the old English name follows; invoices unchanged | PASS (e2e + copy of the dev database) |
+| TC-11 | Phone | Treatments at 375px; plan item dialog at 375px | Cards with category, duration, price / unit; price, quantity and discount readable | PASS (browser) |
 ---
 
 ## Known gaps (not bugs — not yet built)

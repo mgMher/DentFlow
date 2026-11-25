@@ -19,11 +19,6 @@ export const CURRENCY_SYMBOLS: Record<string, string> = {
     RUB: '₽',
 };
 
-export const TREATMENT_CATEGORIES = [
-    'general', 'surgical', 'cosmetic', 'orthodontic',
-    'endodontic', 'periodontic', 'prosthodontic',
-    'pediatric', 'diagnostic', 'preventive',
-] as const;
 
 export const DAYS_OF_WEEK = [
     'sunday', 'monday', 'tuesday', 'wednesday',

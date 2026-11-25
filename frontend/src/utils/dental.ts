@@ -1,4 +1,4 @@
-import { ChartType, SurfaceState, SurfaceStatus, ToothStatus, ToothSurface, TreatmentEntry } from '../types';
+import { ChartType, PriceUnit, SurfaceState, SurfaceStatus, ToothStatus, ToothSurface, TreatmentEntry } from '../types';
 
 /**
  * Everything the chart screens share: FDI numbering (D1), how teeth are laid
@@ -66,6 +66,13 @@ export const ALL_TEETH: number[] = [
 
 const quadrant = (tooth: number) => Math.floor(tooth / 10);
 export const isUpperTooth = (tooth: number) => [1, 2, 5, 6].includes(quadrant(tooth));
+
+/** F19 (same rule as the server): one per tooth, one per jaw touched, or one per visit; at least one. */
+export const unitQuantity = (unit: PriceUnit | undefined, teeth: number[] = []): number => {
+    if (unit === 'visit') return 1;
+    if (unit === 'jaw') return Math.max(new Set(teeth.map(isUpperTooth)).size, 1);
+    return Math.max(teeth.length, 1);
+};
 /** The patient's right — drawn on the viewer's left. */
 const isPatientRight = (tooth: number) => [1, 4, 5, 8].includes(quadrant(tooth));
 /** Incisors and canines have an incisal edge instead of an occlusal surface. */

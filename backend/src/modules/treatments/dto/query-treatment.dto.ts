@@ -1,13 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, IsInt, Max, MaxLength, Min, IsBoolean } from 'class-validator';
+import { IsMongoId, IsOptional, IsString, IsInt, Max, MaxLength, Min, IsBoolean } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { TreatmentCategory } from '../treatment.schema';
 
 export class QueryTreatmentDto {
-    @ApiPropertyOptional({ enum: TreatmentCategory, description: 'Filter by treatment category' })
+    @ApiPropertyOptional({ description: "Filter by one of the clinic's categories" })
     @IsOptional()
-    @IsEnum(TreatmentCategory)
-    category?: TreatmentCategory;
+    @IsMongoId()
+    categoryId?: string;
 
     @ApiPropertyOptional({ example: 'filling', description: 'Search by name, code, or description' })
     @IsOptional()

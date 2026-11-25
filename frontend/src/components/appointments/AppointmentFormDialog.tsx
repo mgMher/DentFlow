@@ -29,7 +29,7 @@ import { ConfirmDialog, PatientPicker } from '../ui';
 import QuickPatientDialog from '../patients/QuickPatientDialog';
 import { Appointment, Treatment } from '../../types';
 import { staffRefId } from '../../utils/staff';
-import { NOTES_ONLY, localizedTreatmentName } from '../../utils/appointments';
+import { NOTES_ONLY, catalogName } from '../../utils/appointments';
 import { formatTime } from '../../utils/formatters';
 import { toLocalDateString } from '../../utils/dates';
 
@@ -392,12 +392,12 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
                                             setTreatmentsPicked(true);
                                             field.onChange(value.map((tr) => tr._id));
                                         }}
-                                        getOptionLabel={(tr) => localizedTreatmentName(tr)}
+                                        getOptionLabel={(tr) => catalogName(tr)}
                                         isOptionEqualToValue={(a, b) => a._id === b._id}
                                         renderOption={(props, tr) => (
                                             <li {...props} key={tr._id}>
                                                 <Box>
-                                                    <Typography variant="body2">{localizedTreatmentName(tr)}</Typography>
+                                                    <Typography variant="body2">{catalogName(tr)}</Typography>
                                                     {!!tr.duration && (
                                                         <Typography variant="caption" color="text.secondary">
                                                             {t('appointments.minutes', { count: tr.duration })}

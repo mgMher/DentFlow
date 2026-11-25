@@ -17,6 +17,8 @@ import { User, UserSchema } from './modules/auth/auth.schema';
 import { UserProfile, UserProfileSchema } from './modules/users/user.schema';
 import { Patient, PatientSchema } from './modules/patients/patient.schema';
 import { Treatment, TreatmentSchema } from './modules/treatments/treatment.schema';
+import { TreatmentCategory, TreatmentCategorySchema } from './modules/treatments/treatment-category.schema';
+import { DEFAULT_CATALOG, DEFAULT_SECTIONS, namesFor } from './modules/treatments/default-catalog';
 
 dotenv.config();
 
@@ -52,6 +54,7 @@ async function seed() {
     const User_ = mongoose.model(UserProfile.name, UserProfileSchema);
     const Patient_ = mongoose.model(Patient.name, PatientSchema);
     const Treatment_ = mongoose.model(Treatment.name, TreatmentSchema);
+    const TreatmentCategory_ = mongoose.model(TreatmentCategory.name, TreatmentCategorySchema);
 
     await removeDemoClinic(Clinic_);
 
@@ -278,30 +281,24 @@ async function seed() {
     }
     console.log(`Created ${patients.length} patients`);
 
-    // Create treatments
-    const treatments = [
-        { name: 'Dental Examination', nameHy: '\u0531\u057F\u0561\u0574\u0576\u0561\u0562\u0578\u0582\u056A\u0561\u056F\u0561\u0576 \u0566\u0576\u0576\u0578\u0582\u0574', nameRu: '\u0421\u0442\u043E\u043C\u0430\u0442\u043E\u043B\u043E\u0433\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u043E\u0441\u043C\u043E\u0442\u0440', category: 'diagnostic', code: 'D0120', duration: 30, price: 5000 },
-        { name: 'Dental X-Ray', nameHy: '\u0531\u057F\u0561\u0574\u056B \u057C\u0565\u0576\u057F\u0563\u0565\u0576', nameRu: '\u0420\u0435\u043D\u0442\u0433\u0435\u043D \u0437\u0443\u0431\u0430', category: 'diagnostic', code: 'D0220', duration: 15, price: 3000 },
-        { name: 'Teeth Cleaning', nameHy: '\u0531\u057F\u0561\u0574\u0576\u0565\u0580\u056B \u0574\u0561\u0584\u0580\u0578\u0582\u0574', nameRu: '\u0427\u0438\u0441\u0442\u043A\u0430 \u0437\u0443\u0431\u043E\u0432', category: 'preventive', code: 'D1110', duration: 45, price: 15000 },
-        { name: 'Tooth Filling', nameHy: '\u0531\u057F\u0561\u0574\u056B \u056C\u0565\u0581\u0578\u0582\u0574', nameRu: '\u041F\u043B\u043E\u043C\u0431\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435', category: 'general', code: 'D2140', duration: 45, price: 20000 },
-        { name: 'Root Canal', nameHy: '\u0531\u0580\u0574\u0561\u057F\u0561\u056F\u0561\u0576 \u0562\u0578\u0582\u056A\u0578\u0582\u0574', nameRu: '\u041B\u0435\u0447\u0435\u043D\u0438\u0435 \u043A\u0430\u043D\u0430\u043B\u043E\u0432', category: 'endodontic', code: 'D3310', duration: 90, price: 45000 },
-        { name: 'Tooth Extraction', nameHy: '\u0531\u057F\u0561\u0574\u056B \u0570\u0565\u057C\u0561\u0581\u0578\u0582\u0574', nameRu: '\u0423\u0434\u0430\u043B\u0435\u043D\u0438\u0435 \u0437\u0443\u0431\u0430', category: 'surgical', code: 'D7140', duration: 30, price: 15000 },
-        { name: 'Dental Crown', nameHy: '\u0531\u057F\u0561\u0574\u056B \u057A\u057D\u0561\u056F', nameRu: '\u0417\u0443\u0431\u043D\u0430\u044F \u043A\u043E\u0440\u043E\u043D\u043A\u0430', category: 'prosthodontic', code: 'D2740', duration: 60, price: 80000 },
-        { name: 'Dental Bridge', nameHy: '\u0531\u057F\u0561\u0574\u0576\u0561\u056F\u0561\u0574\u0578\u0582\u0580\u057B', nameRu: '\u0417\u0443\u0431\u043D\u043E\u0439 \u043C\u043E\u0441\u0442', category: 'prosthodontic', code: 'D6210', duration: 90, price: 150000 },
-        { name: 'Dental Implant', nameHy: '\u0531\u057F\u0561\u0574\u056B \u056B\u0574\u057A\u056C\u0561\u0576\u057F', nameRu: '\u0417\u0443\u0431\u043D\u043E\u0439 \u0438\u043C\u043F\u043B\u0430\u043D\u0442', category: 'surgical', code: 'D6010', duration: 120, price: 250000 },
-        { name: 'Teeth Whitening', nameHy: '\u0531\u057F\u0561\u0574\u0576\u0565\u0580\u056B \u057D\u057A\u056B\u057F\u0561\u056F\u0578\u0582\u0574', nameRu: '\u041E\u0442\u0431\u0435\u043B\u0438\u0432\u0430\u043D\u0438\u0435 \u0437\u0443\u0431\u043E\u0432', category: 'cosmetic', code: 'D9972', duration: 60, price: 35000 },
-        { name: 'Veneer', nameHy: '\u054E\u056B\u0576\u056B\u0580', nameRu: '\u0412\u0438\u043D\u0438\u0440', category: 'cosmetic', code: 'D2962', duration: 60, price: 120000 },
-        { name: 'Orthodontic Braces', nameHy: '\u0555\u0580\u0569\u0578\u0564\u0578\u0576\u057F\u056B\u056F \u0562\u0580\u0565\u056F\u0565\u057F\u0576\u0565\u0580', nameRu: '\u041E\u0440\u0442\u043E\u0434\u043E\u043D\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0435 \u0431\u0440\u0435\u043A\u0435\u0442\u044B', category: 'orthodontic', code: 'D8010', duration: 60, price: 500000 },
-        { name: 'Gum Treatment', nameHy: '\u053C\u0576\u0564\u0565\u0580\u056B \u0562\u0578\u0582\u056A\u0578\u0582\u0574', nameRu: '\u041B\u0435\u0447\u0435\u043D\u0438\u0435 \u0434\u0435\u0441\u0435\u043D', category: 'periodontic', code: 'D4341', duration: 45, price: 25000 },
-        { name: 'Fluoride Treatment', nameHy: '\u0556\u057F\u0578\u0580\u056B\u0564\u0561\u0575\u056B\u0576 \u0562\u0578\u0582\u056A\u0578\u0582\u0574', nameRu: '\u0424\u0442\u043E\u0440\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435', category: 'preventive', code: 'D1208', duration: 20, price: 5000 },
-        { name: 'Sealant', nameHy: '\u054D\u056B\u056C\u0561\u0576\u057F', nameRu: '\u0413\u0435\u0440\u043C\u0435\u0442\u0438\u0437\u0430\u0446\u0438\u044F', category: 'pediatric', code: 'D1351', duration: 20, price: 8000 },
-    ];
-
-    for (const t of treatments) {
+    // F19: the default catalogue, in Armenian, with the clinic's own categories.
+    const sectionIds = new Map<string, mongoose.Types.ObjectId>();
+    for (const [order, section] of DEFAULT_SECTIONS.entries()) {
+        const category = await TreatmentCategory_.create({ clinicId: clinic._id, name: namesFor(section.names, 'hy').name, order, key: section.key });
+        sectionIds.set(section.key, category._id as mongoose.Types.ObjectId);
+    }
+    const treatments = DEFAULT_CATALOG;
+    for (const item of treatments) {
         await Treatment_.create({
             clinicId: clinic._id,
-            ...t,
-            price: { amount: t.price, currency: 'AMD' },
+            ...namesFor(item.names, 'hy'),
+            categoryId: sectionIds.get(item.section),
+            code: item.code,
+            unit: item.unit,
+            duration: item.duration,
+            toothStatus: item.toothStatus,
+            isCustom: false,
+            price: { amount: item.price, currency: 'AMD' },
         });
     }
     console.log(`Created ${treatments.length} treatments`);
