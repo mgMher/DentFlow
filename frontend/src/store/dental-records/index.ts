@@ -55,6 +55,8 @@ export interface NewTreatmentEntry {
     surfaces: ToothSurface[];
     notes?: string;
     cost?: number;
+    /** F17: units (one per tooth by default). */
+    quantity?: number;
     currency?: string;
     /** F15: the visit it was done in. */
     appointmentId?: string;

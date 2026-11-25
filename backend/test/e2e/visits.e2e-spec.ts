@@ -160,7 +160,8 @@ describe('Visits (e2e)', () => {
             expect(r.data.draft).toBe(true);
             expect(r.data.invoice.status).toBe('draft');
             expect(r.data.invoice.items.map((i: any) => i.description)).toEqual(['Filling (36, 37)', 'Anaesthesia']);
-            expect(r.data.invoice.totalAmount).toBe(23000);
+            // F17: the filling is on two teeth, so two units.
+            expect(r.data.invoice.totalAmount).toBe(43000);
 
             // The visit shows its invoice; the work is billed.
             const s = await summary(a._id);

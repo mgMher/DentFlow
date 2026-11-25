@@ -32,6 +32,7 @@ import {
     Password as PasswordIcon,
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
+import { WEEK_ORDER } from '../../utils/constants';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Controller, useForm } from 'react-hook-form';
@@ -626,7 +627,9 @@ const StaffDetailPage: React.FC = () => {
                                 </TableRow>
                             </TableHead>
                             <TableBody>
-                                {availability.map((row, index) => {
+                                {/* F17: Monday first. */}
+                                {WEEK_ORDER.filter((index) => availability[index]).map((index) => {
+                                    const row = availability[index];
                                     const invalid = row.isOpen && row.startTime >= row.endTime;
                                     return (
                                         <TableRow key={row.day}>

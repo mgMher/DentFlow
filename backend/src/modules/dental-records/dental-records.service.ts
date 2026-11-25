@@ -602,6 +602,8 @@ export class DentalRecordsService implements OnModuleInit {
             resultStatus: dto.resultStatus ?? (treatment?.toothStatus as ToothStatus | undefined),
             notes: dto.notes,
             cost: dto.cost,
+            // F17: one unit per tooth unless told otherwise.
+            quantity: dto.quantity ?? Math.max(dto.teeth?.length ?? 0, 1),
             currency: dto.currency,
             date: dto.date ? new Date(dto.date) : now,
             createdBy: userId,

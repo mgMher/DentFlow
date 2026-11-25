@@ -86,8 +86,13 @@ export class TreatmentEntry {
     @Prop({ type: [TreatmentImageSchema], default: [] })
     images: TreatmentImage[];
 
+    /** Price of one unit (major units); the item's price is cost × quantity. */
     @Prop({ type: Number })
     cost: number;
+
+    /** F17: how many units — one per tooth by default (implants on 36 and 46 = 2); 1 on older entries. */
+    @Prop({ type: Number, default: 1, min: 1, max: 100 })
+    quantity: number;
 
     @Prop({ enum: Currency })
     currency: Currency;

@@ -49,11 +49,14 @@ const ITEM_POPULATE = [
 type Id = string | Types.ObjectId;
 const oid = (id: Id) => new Types.ObjectId(id.toString());
 
-type ItemMoney = Pick<TreatmentEntry, 'status' | 'cost' | 'discount' | 'planAccepted'> & { voidedAt?: Date | null };
+type ItemMoney = Pick<TreatmentEntry, 'status' | 'cost' | 'discount' | 'planAccepted'> & { quantity?: number; voidedAt?: Date | null };
+
+/** Price × quantity (F17), in minor units. */
+const grossMinor = (item: ItemMoney, currency: Currency): number => toMinor(item.cost ?? 0, currency) * (item.quantity ?? 1);
 
 /** Price after the item's discount, in minor units — rounded exactly as an invoice line rounds it. */
 const netMinor = (item: ItemMoney, currency: Currency): number => {
-    const gross = toMinor(item.cost ?? 0, currency);
+    const gross = grossMinor(item, currency);
     return gross - roundMinor((gross * (item.discount ?? 0)) / 100);
 };
 
@@ -62,7 +65,7 @@ export const summarize = (status: TreatmentPlanStatus, items: ItemMoney[], curre
     const live = items.filter((i) => !i.voidedAt);
     const sum = (list: ItemMoney[], net = true) =>
         toMajor(
-            list.reduce((total, i) => total + (net ? netMinor(i, currency) : toMinor(i.cost ?? 0, currency)), 0),
+            list.reduce((total, i) => total + (net ? netMinor(i, currency) : grossMinor(i, currency)), 0),
             currency,
         );
     const done = live.filter((i) => i.status === TreatmentEntryStatus.DONE);
@@ -105,7 +108,7 @@ export class TreatmentPlansService {
             .lean();
         const items = await this.entryModel
             .find({ planId: { $in: plans.map((p) => p._id) } })
-            .select('planId status cost discount planAccepted voidedAt')
+            .select('planId status cost quantity discount planAccepted voidedAt')
             .lean();
         return plans.map((plan) => ({
             ...plan,
@@ -374,6 +377,7 @@ export class TreatmentPlansService {
                     dentistId: i.dentistId,
                     // Priced again only if the clinic changed currency since.
                     cost: i.currency === currency ? i.cost : 0,
+                    quantity: i.quantity ?? 1,
                     currency,
                     discount: i.discount,
                     stage: i.stage,
@@ -460,6 +464,8 @@ export class TreatmentPlansService {
             resultStatus: teeth.length ? dto.resultStatus ?? (treatment?.toothStatus as ToothStatus | undefined) : undefined,
             dentistId: dto.dentistId ? oid(dto.dentistId) : plan.dentistId,
             cost: dto.cost,
+            // F17: one unit per tooth unless told otherwise.
+            quantity: dto.quantity ?? Math.max(teeth.length, 1),
             currency: plan.currency,
             discount: dto.discount ?? 0,
             stage: dto.stage ?? 1,

@@ -59,6 +59,9 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
     const [resultStatus, setResultStatus] = useState<ToothStatus | ''>('');
     const [dentistId, setDentistId] = useState('');
     const [cost, setCost] = useState('');
+    const [quantity, setQuantity] = useState('1');
+    /** F17: the quantity follows the teeth until it is typed by hand. */
+    const [quantityTouched, setQuantityTouched] = useState(false);
     const [discount, setDiscount] = useState('0');
     const [stage, setStage] = useState(String(defaultStage));
     const [notes, setNotes] = useState('');
@@ -81,6 +84,9 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
         setResultStatus(item?.resultStatus ?? '');
         setDentistId(idOf(item?.dentistId) ?? idOf(plan.dentistId) ?? '');
         setCost(item?.cost != null ? String(item.cost) : '');
+        setQuantity(String(item?.quantity ?? Math.max(item?.teeth?.length ?? 0, 1)));
+        // An existing item whose quantity differs from its teeth was set by hand.
+        setQuantityTouched(!!item && (item.quantity ?? 1) !== Math.max(item.teeth?.length ?? 0, 1));
         setDiscount(String(item?.discount ?? 0));
         setStage(String(item?.stage ?? defaultStage));
         setNotes(item?.notes ?? '');
@@ -102,13 +108,15 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
 
     const costValue = cost.trim() === '' ? NaN : Number(cost);
     const discountValue = discount.trim() === '' ? 0 : Number(discount);
+    const quantityValue = Number(quantity);
+    const quantityOk = Number.isInteger(quantityValue) && quantityValue >= 1 && quantityValue <= 100;
     const stageValue = Number(stage);
     const nameOk = treatmentName.trim().length > 0;
     const costOk = Number.isFinite(costValue) && costValue >= 0;
     const discountOk = Number.isFinite(discountValue) && discountValue >= 0 && discountValue <= 100;
     const stageOk = Number.isInteger(stageValue) && stageValue >= 1 && stageValue <= 20;
-    const valid = nameOk && costOk && discountOk && stageOk;
-    const net = costOk && discountOk ? netPrice(costValue, discountValue, plan.currency) : 0;
+    const valid = nameOk && costOk && discountOk && stageOk && quantityOk;
+    const net = costOk && discountOk && quantityOk ? netPrice(costValue, discountValue, plan.currency, quantityValue) : 0;
     const surfaceOptions = teeth.length === 1 ? surfacesOf(teeth[0]) : [];
 
     const submit = () => {
@@ -122,6 +130,7 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
             resultStatus: teeth.length && resultStatus ? resultStatus : undefined,
             dentistId: dentistId || undefined,
             cost: costValue,
+            quantity: quantityValue,
             discount: discountValue,
             stage: stageValue,
             notes: notes.trim() || undefined,
@@ -183,7 +192,11 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
                             multiple
                             options={ALL_TEETH}
                             value={teeth}
-                            onChange={(_, value) => setTeeth([...value].sort((a, b) => a - b))}
+                            onChange={(_, value) => {
+                                const sorted = [...value].sort((a, b) => a - b);
+                                setTeeth(sorted);
+                                if (!quantityTouched) setQuantity(String(Math.max(sorted.length, 1)));
+                            }}
                             getOptionLabel={(n) => String(n)}
                             filterSelectedOptions
                             renderInput={(params) => (
@@ -272,7 +285,7 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
                             inputProps={{ min: 1, max: 20, step: 1 }}
                         />
                     </Grid>
-                    <Grid item xs={7}>
+                    <Grid item xs={5}>
                         <TextField
                             required
                             fullWidth
@@ -286,7 +299,24 @@ const PlanItemDialog: React.FC<PlanItemDialogProps> = ({ open, plan, item, defau
                             InputProps={{ endAdornment: <InputAdornment position="end">{plan.currency}</InputAdornment> }}
                         />
                     </Grid>
-                    <Grid item xs={5}>
+                    <Grid item xs={3}>
+                        <TextField
+                            required
+                            fullWidth
+                            size="small"
+                            type="number"
+                            label={t('billing.quantity')}
+                            value={quantity}
+                            onChange={(e) => {
+                                setQuantityTouched(true);
+                                setQuantity(e.target.value);
+                            }}
+                            error={touched && !quantityOk}
+                            helperText={teeth.length > 1 ? t('plans.perTooth') : undefined}
+                            inputProps={{ min: 1, max: 100, step: 1 }}
+                        />
+                    </Grid>
+                    <Grid item xs={4}>
                         <TextField
                             fullWidth
                             size="small"

@@ -40,8 +40,9 @@ export const isExpired = (plan: Pick<TreatmentPlan, 'status' | 'validUntil'>, to
 const MINOR_FACTOR: Record<string, number> = { AMD: 1, USD: 100, RUB: 100 };
 
 /** Price after a percent discount, rounded as the server and invoice lines round it (the discount, to the minor unit). */
-export const netPrice = (cost: number, discount: number, currency: string) => {
+export const netPrice = (cost: number, discount: number, currency: string, quantity = 1) => {
     const factor = MINOR_FACTOR[currency] ?? 100;
-    const gross = Math.round(cost * factor);
+    // F17: price × quantity (one unit per tooth).
+    const gross = Math.round(cost * factor) * quantity;
     return (gross - Math.round((gross * discount) / 100)) / factor;
 };

@@ -650,24 +650,29 @@ export class ReportsService {
         const { clinicId, role } = viewer;
         const n = ACTIVITY_PER_SOURCE;
         const patientRef = { path: 'patientId', select: 'firstName lastName patronymic' };
-        const billing = seesBilling(role);
+        // F17: a dentist sees their own work only — their appointments and treatments, no clinic money.
+        const dentist = role === Role.DENTIST;
+        const own = dentist ? { dentistId: viewer.userId } : {};
+        const billing = seesBilling(role) && !dentist;
 
         const [patients, appointments, entries, invoices, payments] = await Promise.all([
-            this.patientModel
+            dentist
+                ? Promise.resolve([] as any[])
+                : this.patientModel
                 .find({ clinicId })
                 .sort({ createdAt: -1 })
                 .limit(n)
                 .select('firstName lastName patronymic createdAt statusHistory')
                 .lean(),
             this.appointmentModel
-                .find({ clinicId })
+                .find({ clinicId, ...own })
                 .sort({ createdAt: -1 })
                 .limit(n)
                 .select('patientId startTime createdAt')
                 .populate(patientRef)
                 .lean(),
             this.entryModel
-                .find({ clinicId, status: TreatmentEntryStatus.DONE, voidedAt: null })
+                .find({ clinicId, status: TreatmentEntryStatus.DONE, voidedAt: null, ...own })
                 .sort({ updatedAt: -1 })
                 .limit(n)
                 .select('patientId treatmentName dentistId completedAt date updatedAt')

@@ -60,6 +60,7 @@ import {
     statusKey,
 } from '../../utils/appointments';
 import { apiErrorMessage } from '../../utils/apiError';
+import { entryAmount } from '../../utils/billing';
 import { chartTypeForAge } from '../../utils/dental';
 import { ageOn } from '../../utils/family';
 import { formatCurrency, formatDate, formatDateTime, formatTime } from '../../utils/formatters';
@@ -356,7 +357,10 @@ const VisitContent: React.FC<VisitContentProps> = ({ appointmentId, mode, onClos
                                 </Typography>
                             </Box>
                             {seesMoney && w.cost != null && (
-                                <Typography variant="body2">{formatCurrency(w.cost, w.currency ?? currency)}</Typography>
+                                <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
+                                    {(w.quantity ?? 1) > 1 && `${w.quantity} × `}
+                                    {formatCurrency(entryAmount(w), w.currency ?? currency)}
+                                </Typography>
                             )}
                         </Box>
                     ))}
@@ -393,7 +397,7 @@ const VisitContent: React.FC<VisitContentProps> = ({ appointmentId, mode, onClos
                                         {[
                                             item.planName ? `${t('visit.fromPlan')}: ${item.planName}` : t('visit.plannedOnChart'),
                                             item.stage && `${t('plans.stage')} ${item.stage}`,
-                                            seesMoney && item.cost != null && formatCurrency(item.cost, item.currency ?? currency),
+                                            seesMoney && item.cost != null && formatCurrency(entryAmount(item), item.currency ?? currency),
                                         ]
                                             .filter(Boolean)
                                             .join(' · ')}

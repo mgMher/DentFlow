@@ -271,6 +271,12 @@ built from treatment entries. Reports come after billing because they read billi
 | F14 | ✅ Appointment editing, quick new patient, "Arrived" status — built 2026-11-21, see below | Reception can't fix a booking or book a new caller |
 | F15 | ✅ Visit panel: chart, work done today, clinical note, finish → bill — built 2026-11-23, see below | Visit, chart and invoice are not one flow |
 | F16 | ✅ Invoices from unbilled work across visits — built 2026-11-23, see below | One invoice per visit only |
+| F17 | ✅ Quick fixes: plan price × teeth, raw codes, typos and wording, Monday-first week, empty settings tab, own activity — built 2026-11-25, see below | Small things that look unfinished |
+| F18 | Tables and phone layout: actions never cut off, cards on phones — planned (review phase 2) | Actions hidden behind sideways scrolling |
+| F19 | Treatments in the clinic's language, Armenian default catalog, clinic categories — planned (review phase 2) | English name required, US codes |
+| F20 | Chart ↔ treatment plans as one, tooth drawings, several teeth at once, more conditions, ICD-10 — planned (review phase 2) | Two "planned" lists; abstract squares |
+| F21 | Patient card: alerts, balance, quick actions; patient list columns and filters — planned (review phase 2) | Reception works from the card |
+| F22 | Invoices (discount, tooth, number prefix, send) and clinic setup (logo, ՀՎՀՀ, bank, staff invite links, breaks and holidays, setup checklist) — planned (review phase 2) | Documents and onboarding |
 
 ### F1 — Treatment plans — ✅ built 2026-11-12, branch `feat/f1-treatment-plans`
 
@@ -500,6 +506,30 @@ Decision (agreed 2026-11-21): an invoice takes any done, unbilled work of the pa
 - [x] **Unbilled totals:** the patient's account shows "Not billed yet (n items)" with its value next to the balance (not part of it); Debtors gets a "Not billed" column and a "Work done, not billed yet" list (`GET /billing/unbilled-work`, oldest first) with "Create invoice" per patient. Valued like the invoice form (own price less the plan discount, else the catalogue's)
 - [x] Tests: `test/e2e/invoices-across-visits.e2e-spec.ts` (4); browser walk in Armenian (two visits by two dentists, one visit fully and one partly into one invoice, a typed line on a visit, invoice page with visits and dentists, patient visits with billed / partly chips, account "not billed yet", debtors list)
 - [ ] Not built: invoice-level discount, VAT, editing an issued invoice (phase 2); a dentist per line chosen on chart lines (it is the entry's dentist)
+
+### Phase 2 — polish (F17–F22), agreed 2026-11-24
+
+Order: fixes first. Decisions: the treatment's name in the clinic's language is the main one (English and Russian optional; the default catalog rewritten in Armenian with clinic codes); the chart gets real tooth drawings (an outline per tooth type with the five surfaces clickable on the crown). The details of each feature are agreed when it starts.
+
+- **F17 — quick fixes:** a plan item on several teeth is priced per tooth (implant on 36 and 46 = 2 × price, quantity shown); raw codes translated everywhere (`trial`, `meeting`/`vacation`/`break` in the log, others found on the way); typos and wording («Նոտաներ» → «Նշումներ», «Օրոնել», «Սկսբի», «ձևանմուսներ», one word for "patient"); the week starts on Monday everywhere; the empty "Notifications" settings tab fixed or removed; dentists see only their own activity on the dashboard
+- **F18 — tables and phone layout:** every list's actions are never cut off (a row menu at the start or a sticky last column), wide tables become cards on phones; staff, services, blocked times, invoices, debtors, appointments list, patients
+- **F19 — treatments:** the clinic-language name required, others optional; the default catalog in Armenian with clinic codes and realistic prices; clinic-made categories; price per unit (tooth / jaw / visit); the name shown in one language only
+- **F20 — chart:** chart "planned" items and treatment plans become one list (a planned item belongs to a plan, "Current plan" by default); tooth drawings; select several teeth and set them at once; more conditions (fracture, periapical lesion, residual root, temporary filling, impacted, mobility, abrasion); diagnoses from an ICD-10 dental list (K00–K08)
+- **F21 — patient card:** header with allergy alerts, balance, next visit and quick actions (book, bill, take payment, call); patients list with age, balance, next and last visit, dentist, filters (debt, not seen for 6+ months, birthday) and export
+- **F22 — invoices and clinic setup:** invoice-level discount, tooth column, configurable number prefix, sending the invoice (email / link); clinic logo, legal name, ՀՎՀՀ and bank details on printed documents; staff invited by link (they set their own password); breaks and clinic holidays; a setup checklist for a new clinic
+
+
+### F17 — Quick fixes — ✅ built 2026-11-25, branch `feat/f17-quick-fixes`
+
+Decisions (agreed 2026-11-25): a quantity per item, set to the number of teeth and editable; «Պացիենտ» everywhere in Armenian; the empty Notifications settings tab removed (reminder texts stay in Settings → Reminders).
+
+- [x] **Price × teeth.** Treatment entries (plan items and chart work) have `quantity` (1–100): one per tooth when created (36 + 46 → 2), editable for a bridge or a whole jaw; older entries keep 1, so old totals don't change. Plan totals, the item's net, the estimate ("350,000 × 2"), the unbilled value, invoice lines made from chart work (quantity carried) and the visit's "Finish" all use price × quantity. The plan item dialog and the chart treatment form have a Quantity field that follows the teeth until typed by hand
+- [x] **Raw codes:** plan names (`trial`, `professional`…) shown translated in Settings and the platform console and log; blocked-time reasons in the audit log ("Պատճառ: Ճաշ")
+- [x] **Armenian wording:** «Հիվանդ» → «Պացիենտ» in every form (not «հիվանդություն», nor "the patient is ill"); «Նոտաներ» → «Նշումներ», «Օրոնել» → «Որոնել», «Սկսբի» → «Սկզբի», «ձևանմուսներ» → «ձևանմուշներ»
+- [x] **Monday first:** clinic working hours and each dentist's availability are listed Monday → Sunday (the calendar already started on Monday)
+- [x] **Settings:** the empty "Notifications" tab removed
+- [x] **Dashboard for dentists:** "Recent activity" shows their own appointments and treatments only — no new patients, invoices or payments of the clinic
+- [x] Tests: `test/e2e/quick-fixes.e2e-spec.ts` (3); one F15 expectation follows per-tooth pricing (a filling on 36 and 37 is two units); browser walk (plan item on 36 + 46 → quantity 2, 700,000 ֏; settings tabs and Monday-first hours; audit reason; dentist dashboard)
 
 ---
 

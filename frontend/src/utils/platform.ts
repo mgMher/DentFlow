@@ -56,3 +56,7 @@ export const formatBytes = (bytes: number) => {
 };
 
 export const SUPPORT_HOURS = [1, 4, 24, 72] as const;
+
+/** F17: a plan is a free label set by DentFlow; the built-in ones are translated ("trial" → "Փորձաշրջան"). */
+export const planLabel = (t: (key: string, options?: Record<string, unknown>) => string, plan?: string | null) =>
+    plan ? t(`subscription.plans.${plan}`, { defaultValue: plan }) : '—';

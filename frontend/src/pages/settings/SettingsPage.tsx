@@ -43,9 +43,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '../../store';
 import { clinicActions } from '../../store/clinic';
 import { scheduleActions } from '../../store/schedule';
-import { settingsActions } from '../../store/settings';
 import { PageHeader, LoadingSpinner, ConfirmDialog } from '../../components/ui';
-import { DAYS_OF_WEEK, LANGUAGES, CURRENCY_SYMBOLS } from '../../utils/constants';
+import { DAYS_OF_WEEK, LANGUAGES, CURRENCY_SYMBOLS, WEEK_ORDER } from '../../utils/constants';
 import { Currency, WorkingHour, TreatmentRoom } from '../../types';
 import { useHttpState } from '../../hooks';
 import { isArmenianPhone } from '../../utils/validators';
@@ -77,7 +76,6 @@ const SettingsPage: React.FC = () => {
 
     const clinic = useSelector((state: RootState) => state.clinic.clinic);
     const rooms = useSelector((state: RootState) => state.schedule.rooms);
-    const templates = useSelector((state: RootState) => state.settings.templates);
     const { loading, error: clinicError } = useHttpState('GET_CLINIC');
     const { loading: savingProfile } = useHttpState('UPDATE_CLINIC');
     const { loading: savingHours } = useHttpState('UPDATE_WORKING_HOURS');
@@ -126,7 +124,6 @@ const SettingsPage: React.FC = () => {
     useEffect(() => {
         dispatch(clinicActions.getClinic());
         dispatch(scheduleActions.getRooms());
-        dispatch(settingsActions.getTemplates());
     }, [dispatch]);
 
     useEffect(() => {
@@ -250,17 +247,6 @@ const SettingsPage: React.FC = () => {
         }
     };
 
-    // ── Notifications handlers ──
-
-    const handleToggleTemplate = (templateId: string, currentActive: boolean) => {
-        dispatch(
-            settingsActions.updateTemplate({
-                id: templateId,
-                data: { isActive: !currentActive },
-            }),
-        );
-    };
-
     // ── Appearance handlers ──
 
     const handleSaveAppearance = () => {
@@ -311,7 +297,6 @@ const SettingsPage: React.FC = () => {
                     <Tab label={t('settings.clinicProfile')} />
                     <Tab label={t('settings.workingHours')} />
                     <Tab label={t('settings.rooms')} />
-                    <Tab label={t('settings.notifications')} />
                     <Tab label={t('settings.regional')} />
                     <Tab label={t('reminders.title')} />
                     <Tab label={t('support.tab')} />
@@ -446,7 +431,9 @@ const SettingsPage: React.FC = () => {
                                 </TableRow>
                             </TableHead>
                             <TableBody>
-                                {workingHours.map((wh, index) => (
+                                {WEEK_ORDER.filter((index) => workingHours[index]).map((index) => {
+                                    const wh = workingHours[index];
+                                    return (
                                     <TableRow key={DAYS_OF_WEEK[index]} sx={{ opacity: wh.isOpen ? 1 : 0.6 }}>
                                         <TableCell>
                                             <Typography fontWeight={wh.isOpen ? 600 : 400}>
@@ -502,7 +489,8 @@ const SettingsPage: React.FC = () => {
                                             />
                                         </TableCell>
                                     </TableRow>
-                                ))}
+                                    );
+                                })}
                             </TableBody>
                         </Table>
                     </TableContainer>
@@ -675,58 +663,8 @@ const SettingsPage: React.FC = () => {
                 />
             </TabPanel>
 
-            {/* ── Notifications Tab ── */}
-            <TabPanel value={activeTab} index={3}>
-                <Paper sx={{ p: 3 }}>
-                    <Typography variant="h6" gutterBottom>
-                        {t('settings.templates')}
-                    </Typography>
-                    {templates.length === 0 ? (
-                        <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
-                            {t('common.noData')}
-                        </Typography>
-                    ) : (
-                        <TableContainer>
-                            <Table>
-                                <TableHead>
-                                    <TableRow>
-                                        <TableCell>{t('settings.templateType')}</TableCell>
-                                        <TableCell>{t('settings.channel')}</TableCell>
-                                        <TableCell>{t('settings.language')}</TableCell>
-                                        <TableCell>{t('settings.subject')}</TableCell>
-                                        <TableCell align="center">{t('common.status')}</TableCell>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {templates.map((template: any) => (
-                                        <TableRow key={template._id}>
-                                            <TableCell>{t(`settings.templateTypes.${template.type}`, { defaultValue: template.type })}</TableCell>
-                                            <TableCell>{t(`settings.channels.${template.channel}`, { defaultValue: template.channel })}</TableCell>
-                                            <TableCell>{LANGUAGES.find((l) => l.code === template.language)?.label || template.language}</TableCell>
-                                            <TableCell>{template.subject || '-'}</TableCell>
-                                            <TableCell align="center">
-                                                <Switch
-                                                    checked={template.isActive !== false}
-                                                    onChange={() =>
-                                                        handleToggleTemplate(
-                                                            template._id,
-                                                            template.isActive !== false,
-                                                        )
-                                                    }
-                                                    color="primary"
-                                                />
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </TableContainer>
-                    )}
-                </Paper>
-            </TabPanel>
-
             {/* ── Appearance Tab ── */}
-            <TabPanel value={activeTab} index={4}>
+            <TabPanel value={activeTab} index={3}>
                 <Paper sx={{ p: 3 }}>
                     <Typography variant="h6" gutterBottom>
                         {t('settings.regional')}
@@ -808,12 +746,12 @@ const SettingsPage: React.FC = () => {
                 </Paper>
             </TabPanel>
             {/* ── Reminders Tab ── */}
-            <TabPanel value={activeTab} index={5}>
+            <TabPanel value={activeTab} index={4}>
                 <RemindersTab />
             </TabPanel>
 
             {/* ── Subscription and DentFlow support (F13) ── */}
-            <TabPanel value={activeTab} index={6}>
+            <TabPanel value={activeTab} index={5}>
                 <SupportAccessTab />
             </TabPanel>
         </Box>

@@ -14,7 +14,8 @@ export const entryPrice = (e: TreatmentEntry, currency: Currency) => {
     const catalogue = typeof e.treatmentId === 'object' ? e.treatmentId : undefined;
     const own = e.cost != null && (e.currency ?? currency) === currency;
     const price = own ? e.cost! : catalogue?.price?.currency === currency ? catalogue.price.amount : undefined;
-    return { price, discount: own && e.discount ? e.discount : 0 };
+    // F17: one unit per tooth.
+    return { price, discount: own && e.discount ? e.discount : 0, quantity: e.quantity ?? 1 };
 };
 
 const visitOf = (e: TreatmentEntry): Visit | null =>
@@ -63,8 +64,8 @@ const UnbilledWorkPicker: React.FC<UnbilledWorkPickerProps> = ({ entries, curren
     const pickedTotal = entries
         .filter((e) => picked.includes(e._id))
         .reduce((s, e) => {
-            const { price, discount } = entryPrice(e, currency);
-            return s + (price ?? 0) * (1 - discount / 100);
+            const { price, discount, quantity } = entryPrice(e, currency);
+            return s + (price ?? 0) * quantity * (1 - discount / 100);
         }, 0);
 
     return (
@@ -109,7 +110,7 @@ const UnbilledWorkPicker: React.FC<UnbilledWorkPickerProps> = ({ entries, curren
                             />
                             <Box sx={{ pl: 4 }}>
                                 {list.map((e) => {
-                                    const { price, discount } = entryPrice(e, currency);
+                                    const { price, discount, quantity } = entryPrice(e, currency);
                                     return (
                                         <Box key={e._id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                                             <FormControlLabel
@@ -134,7 +135,8 @@ const UnbilledWorkPicker: React.FC<UnbilledWorkPickerProps> = ({ entries, curren
                                                 }
                                             />
                                             <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
-                                                {price != null ? formatCurrency(price * (1 - discount / 100), currency) : '—'}
+                                                {quantity > 1 && `${quantity} × `}
+                                                {price != null ? formatCurrency(price * quantity * (1 - discount / 100), currency) : '—'}
                                             </Typography>
                                         </Box>
                                     );

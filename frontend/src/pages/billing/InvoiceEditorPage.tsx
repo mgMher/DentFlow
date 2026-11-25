@@ -185,7 +185,7 @@ const InvoiceEditorPage: React.FC = () => {
         const newLines: Line[] = chosen.map((e) => {
             const fromCatalogue = typeof e.treatmentId === 'object' ? e.treatmentId : undefined;
             // A treatment-plan item carries the discount agreed on the estimate.
-            const { price, discount } = entryPrice(e, currency);
+            const { price, discount, quantity } = entryPrice(e, currency);
             const teeth = teethLabel(e.teeth);
             const visit = e.appointmentId && typeof e.appointmentId === 'object' ? e.appointmentId : null;
             return {
@@ -197,7 +197,7 @@ const InvoiceEditorPage: React.FC = () => {
                     ? t('billing.visitOf', { date: formatDate(visit.startTime), dentist: staffName(e.dentistId) })
                     : t('billing.fromChart'),
                 description: teeth ? `${e.treatmentName} — ${teeth}` : e.treatmentName,
-                quantity: '1',
+                quantity: String(quantity),
                 unitPrice: price != null ? String(price) : '',
                 discount: String(discount),
             };

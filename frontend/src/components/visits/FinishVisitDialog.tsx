@@ -23,6 +23,7 @@ import { usePermission } from '../../hooks';
 import { VisitSummary } from '../../types';
 import { apiErrorMessage } from '../../utils/apiError';
 import { formatCurrency } from '../../utils/formatters';
+import { entryAmount } from '../../utils/billing';
 
 interface FinishResult {
     invoice: { _id: string; invoiceNumber: string; status: string; totalAmount: number; currency: string } | null;
@@ -67,7 +68,7 @@ const FinishVisitDialog: React.FC<FinishVisitDialogProps> = ({ open, visit, onCl
     }, [open]);
 
     const currency = visit.account?.currency ?? 'AMD';
-    const total = unbilled.reduce((s, w) => s + (w.cost ?? 0) * (1 - (w.discount ?? 0) / 100), 0);
+    const total = unbilled.reduce((s, w) => s + entryAmount(w), 0);
 
     const finish = async () => {
         setSaving(true);
@@ -133,7 +134,10 @@ const FinishVisitDialog: React.FC<FinishVisitDialogProps> = ({ open, visit, onCl
                                                 secondary={w.invoiceId ? t('visit.alreadyBilled') : undefined}
                                             />
                                             {seesMoney && w.cost != null && (
-                                                <Typography variant="body2">{formatCurrency(w.cost, w.currency ?? currency)}</Typography>
+                                                <Typography variant="body2" sx={{ whiteSpace: 'nowrap' }}>
+                                                    {(w.quantity ?? 1) > 1 && `${w.quantity} × `}
+                                                    {formatCurrency(entryAmount(w), w.currency ?? currency)}
+                                                </Typography>
                                             )}
                                         </ListItem>
                                     ))}

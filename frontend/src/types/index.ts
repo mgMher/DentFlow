@@ -378,6 +378,8 @@ export interface TreatmentEntry {
     notes?: string;
     images: { url: string; description: string; uploadedAt: string }[];
     cost?: number;
+    /** F17: units (one per tooth by default); the price is per unit. */
+    quantity?: number;
     currency?: Currency;
     createdBy?: PersonRef;
     completedAt?: string;
@@ -450,6 +452,8 @@ export interface TreatmentPlanItemInput {
     resultStatus?: ToothStatus;
     dentistId?: string;
     cost: number;
+    /** F17: units; defaults to the number of teeth. */
+    quantity?: number;
     discount?: number;
     stage?: number;
     notes?: string;

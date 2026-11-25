@@ -122,6 +122,13 @@ export class TreatmentPlanItemDto {
     @Max(1_000_000_000)
     cost: number;
 
+    @ApiPropertyOptional({ example: 2, description: 'F17: units (one per tooth by default); the price is per unit' })
+    @IsOptional()
+    @IsInt()
+    @Min(1)
+    @Max(100)
+    quantity?: number;
+
     @ApiPropertyOptional({ example: 10, description: 'Percent off' })
     @IsOptional()
     @IsNumber({ maxDecimalPlaces: 2 })

@@ -12,6 +12,7 @@ import {
     IsOptional,
     IsString,
     MaxLength,
+    Max,
     Min,
     MinLength,
 } from 'class-validator';
@@ -99,6 +100,13 @@ export class CreateTreatmentEntryDto {
     @IsString()
     @MaxLength(2000)
     notes?: string;
+
+    @ApiPropertyOptional({ example: 2, description: 'F17: units (one per tooth by default); the price is per unit' })
+    @IsOptional()
+    @IsInt()
+    @Min(1)
+    @Max(100)
+    quantity?: number;
 
     @ApiPropertyOptional({ example: 25000, description: 'Treatment cost' })
     @IsOptional()

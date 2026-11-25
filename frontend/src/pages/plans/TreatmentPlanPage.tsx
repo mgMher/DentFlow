@@ -405,7 +405,15 @@ const TreatmentPlanPage: React.FC = () => {
                                                         <Typography variant="caption" color="text.secondary" component="div">{item.notes}</Typography>
                                                     )}
                                                 </TableCell>
-                                                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(item.cost ?? 0)}</TableCell>
+                                                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                                                    {money(item.cost ?? 0)}
+                                                    {(item.quantity ?? 1) > 1 && (
+                                                        // F17: one unit per tooth.
+                                                        <Typography variant="caption" color="text.secondary" component="div">
+                                                            × {item.quantity}
+                                                        </Typography>
+                                                    )}
+                                                </TableCell>
                                                 <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{item.discount ? `${item.discount}%` : '—'}</TableCell>
                                                 <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{money(item.net)}</TableCell>
                                                 <TableCell sx={{ displayPrint: 'none', whiteSpace: 'nowrap' }}>

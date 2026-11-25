@@ -69,6 +69,7 @@ const enumValue = (t: TFunction, area: string, field: string, v: string) => {
     if (last === 'relationship') return first(t, [`family.relationships.${v}`], v);
     if (last === 'language') return first(t, [`reminders.languages.${v}`], v);
     if (last === 'gender') return first(t, [`patients.${v}`], v);
+    if (last === 'plan') return first(t, [`subscription.plans.${v}`], v);
     if (last === 'status' || last === 'reason') {
         const byArea: Record<string, string[]> = {
             patients: [`patients.${v}`],
@@ -77,6 +78,8 @@ const enumValue = (t: TFunction, area: string, field: string, v: string) => {
             plans: [`plans.statuses.${v}`],
             auth: [`audit.reasons.${v}`],
             platform: [`subscription.status.${v}`],
+            // F17: blocked-time reasons (break, lunch, vacation, meeting…).
+            schedule: [`schedule.${v}`],
         };
         return first(t, [...(byArea[area] ?? []), `common.${v}`], v);
     }

@@ -85,6 +85,9 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
     const startDate = visit?.date ?? today;
     const [date, setDate] = useState(startDate);
     const [cost, setCost] = useState('');
+    /** F17: units — one per tooth unless typed by hand. */
+    const [quantity, setQuantity] = useState(String(Math.max(initialTeeth.length, 1)));
+    const [quantityTouched, setQuantityTouched] = useState(false);
     const [currency, setCurrency] = useState<Currency>(clinicCurrency);
     const [notes, setNotes] = useState('');
     const [nameError, setNameError] = useState(false);
@@ -110,6 +113,8 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
         setResultStatus('');
         setDate(startDate);
         setCost('');
+        setQuantity(String(Math.max(initialTeeth.length, 1)));
+        setQuantityTouched(false);
         setCurrency(clinicCurrency);
         setNotes('');
         setNameError(false);
@@ -169,6 +174,7 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                     // Done in the visit: it belongs to it (and is billed with it).
                     appointmentId: visit && status === 'done' ? visit.appointmentId : undefined,
                     cost: Number.isFinite(parsedCost) ? parsedCost : undefined,
+                    quantity: Number.isInteger(Number(quantity)) && Number(quantity) >= 1 ? Number(quantity) : undefined,
                     currency: parsedCost !== undefined ? currency : undefined,
                 },
             }),
@@ -237,7 +243,11 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                     multiple
                     options={ALL_TEETH}
                     value={teeth}
-                    onChange={(_, value) => setTeeth([...value].sort((a, b) => a - b))}
+                    onChange={(_, value) => {
+                        const sorted = [...value].sort((a, b) => a - b);
+                        setTeeth(sorted);
+                        if (!quantityTouched) setQuantity(String(Math.max(sorted.length, 1)));
+                    }}
                     getOptionLabel={(n) => String(n)}
                     filterSelectedOptions
                     renderInput={(params) => (
@@ -332,7 +342,7 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                 />
             </Grid>
 
-            <Grid item xs={7}>
+            <Grid item xs={5}>
                 <TextField
                     fullWidth
                     size="small"
@@ -343,7 +353,21 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                     inputProps={{ min: 0, step: 'any' }}
                 />
             </Grid>
-            <Grid item xs={5}>
+            <Grid item xs={3}>
+                <TextField
+                    fullWidth
+                    size="small"
+                    type="number"
+                    label={t('billing.quantity')}
+                    value={quantity}
+                    onChange={(e) => {
+                        setQuantityTouched(true);
+                        setQuantity(e.target.value);
+                    }}
+                    inputProps={{ min: 1, max: 100, step: 1 }}
+                />
+            </Grid>
+            <Grid item xs={4}>
                 <TextField
                     select
                     fullWidth

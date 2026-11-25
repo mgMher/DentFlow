@@ -917,6 +917,21 @@ A patient with two finished visits by two dentists: visit 1 a filling (36) and a
 | IV-11 | Reception's list | Billing → Debtors | "Work done, not billed yet" with Create invoice; "Not billed" column on debtors | PASS (browser + e2e) |
 | IV-12 | Old invoices | Invoice made before F16 with one visit | Shows that visit (migrated into `appointmentIds`) | Migration only (not walked) |
 
+## 39. F17 — quick fixes
+
+| ID | What to test | Steps | Expected | Status |
+|---|---|---|---|---|
+| QF-01 | Plan item on two teeth | Plan → add implant 350,000 on 36 and 46 | Quantity 2 filled in; line 700,000; table "350,000 × 2"; plan total 700,000 | PASS (browser + e2e) |
+| QF-02 | Quantity by hand | A bridge on 35 and 37, quantity 3, discount 10% | 270,000; the quantity stays when teeth change | PASS (e2e) |
+| QF-03 | Old items | A plan item made before F17 | Quantity 1, total unchanged | PASS (migration by default) |
+| QF-04 | Chart work on two teeth | Record a sealant on 36 and 46 at 8,000 in a visit; finish with an invoice | Unbilled 16,000; invoice line 2 × 8,000 | PASS (e2e) |
+| QF-05 | Plan names | Settings → Subscription; platform console | "Փորձաշրջան", "Պրոֆեսիոնալ"… not `trial` | PASS (browser) |
+| QF-06 | Blocked-time reason in the log | Block time for lunch; audit log | "Պատճառ: Ճաշ" | PASS (browser) |
+| QF-07 | Wording | Armenian sidebar, forms, search | «Պացիենտներ», «Նշումներ», «Որոնել», «Սկզբի ժամը» | PASS (browser) |
+| QF-08 | Monday first | Settings → Working hours; dentist availability | Երկուշաբթի … Կիրակի | PASS (browser) |
+| QF-09 | Settings tabs | Settings | No empty "Notifications" tab | PASS (browser) |
+| QF-10 | Dentist dashboard | Dentist → dashboard | Only their own appointments and treatments; no payments, invoices or new patients | PASS (browser + e2e) |
+
 ---
 
 ## Known gaps (not bugs — not yet built)

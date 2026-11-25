@@ -26,7 +26,7 @@ import { EmptyState, LoadingSpinner, PageHeader } from '../../components/ui';
 import { ClinicState, PlatformClinic } from '../../types';
 import { apiErrorMessage } from '../../utils/apiError';
 import { formatDate, formatDateTime } from '../../utils/formatters';
-import { CLINIC_STATES, CLINIC_STATE_COLORS, clinicStateKey, lastDayOf } from '../../utils/platform';
+import { CLINIC_STATES, CLINIC_STATE_COLORS, clinicStateKey, lastDayOf, planLabel } from '../../utils/platform';
 
 /** F13: every clinic on the platform, with its state, plan, end date and how much it is used. */
 const PlatformClinicsPage: React.FC = () => {
@@ -125,7 +125,7 @@ const PlatformClinicsPage: React.FC = () => {
                                             <Chip size="small" color={CLINIC_STATE_COLORS[c.state]} label={t(clinicStateKey(c.state))} />
                                         </Tooltip>
                                     </TableCell>
-                                    <TableCell>{c.subscription?.plan || '—'}</TableCell>
+                                    <TableCell>{planLabel(t, c.subscription?.plan)}</TableCell>
                                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
                                         {c.subscription?.expiresAt ? formatDate(lastDayOf(c.subscription.expiresAt), 'dd.MM.yyyy', i18n.language) : t('platform.noEnd')}
                                     </TableCell>

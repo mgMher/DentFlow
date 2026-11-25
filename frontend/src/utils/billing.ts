@@ -29,3 +29,7 @@ export const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'card', 'bank_transfer'
 
 export const paymentMethodKey = (method: PaymentMethod) =>
     `billing.${method === 'bank_transfer' ? 'bankTransfer' : method}`;
+
+/** F17: what a done chart entry adds up to — price × quantity less the plan's discount (major units). */
+export const entryAmount = (e: { cost?: number; quantity?: number; discount?: number }) =>
+    (e.cost ?? 0) * (e.quantity ?? 1) * (1 - (e.discount ?? 0) / 100);

@@ -1148,7 +1148,8 @@
     },
     "declinedCount_one": "{{count}} treatment declined",
     "declinedCount_other": "{{count}} treatments declined",
-    "fromPlan": "Plan: {{title}}"
+    "fromPlan": "Plan: {{title}}",
+    "perTooth": "One per tooth; change for a bridge or a whole jaw"
   },
   "reminders": {
     "title": "Reminders",
@@ -2055,7 +2056,14 @@
     "about": "Set by DentFlow. After the last day everything can still be seen and exported, but not changed, until it is renewed.",
     "ended": "The subscription ended on {{date}}. The clinic is read-only: you can look and export, not change. Contact DentFlow to renew.",
     "ending_one": "The subscription ends on {{date}} ({{count}} day left). Renew it with DentFlow to keep making changes.",
-    "ending_other": "The subscription ends on {{date}} ({{count}} days left). Renew it with DentFlow to keep making changes."
+    "ending_other": "The subscription ends on {{date}} ({{count}} days left). Renew it with DentFlow to keep making changes.",
+    "plans": {
+      "trial": "Trial",
+      "basic": "Basic",
+      "standard": "Standard",
+      "professional": "Professional",
+      "enterprise": "Enterprise"
+    }
   },
   "support": {
     "tab": "Subscription and support",

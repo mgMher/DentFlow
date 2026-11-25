@@ -8,7 +8,7 @@ import { RootState } from '../../store';
 import { clinicActions } from '../../store/clinic';
 import { apiErrorMessage } from '../../utils/apiError';
 import { formatDate, formatDateTime } from '../../utils/formatters';
-import { hasEnded, isEnding, lastDayOf, SUPPORT_HOURS } from '../../utils/platform';
+import { hasEnded, isEnding, lastDayOf, SUPPORT_HOURS, planLabel } from '../../utils/platform';
 
 /**
  * F13: the clinic's plan and end date (set by DentFlow), and whether DentFlow
@@ -43,7 +43,7 @@ const SupportAccessTab: React.FC = () => {
                     <Typography variant="h6" fontWeight={600} sx={{ mb: 1.5 }}>{t('subscription.title')}</Typography>
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', mb: 1 }}>
                         <Typography variant="body2" color="text.secondary">{t('subscription.plan')}:</Typography>
-                        <Typography variant="body2" fontWeight={600}>{sub?.plan || '—'}</Typography>
+                        <Typography variant="body2" fontWeight={600}>{planLabel(t, sub?.plan)}</Typography>
                         {sub?.status && <Chip size="small" label={t(`subscription.status.${sub.status}`)} color={sub.status === 'trial' ? 'info' : 'default'} />}
                     </Box>
                     <Typography variant="body2" color={hasEnded(ends) ? 'error' : isEnding(ends) ? 'warning.main' : 'text.primary'}>

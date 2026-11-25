@@ -34,11 +34,17 @@ export async function unbilledTotals(
             $project: {
                 patientId: 1,
                 date: 1,
+                // F17: × quantity (one unit per tooth).
                 value: {
-                    $cond: [
-                        { $isNumber: '$cost' },
-                        { $multiply: ['$cost', { $subtract: [1, { $divide: [{ $ifNull: ['$discount', 0] }, 100] }] }] },
-                        { $ifNull: [{ $first: '$catalogue.price.amount' }, 0] },
+                    $multiply: [
+                        { $ifNull: ['$quantity', 1] },
+                        {
+                            $cond: [
+                                { $isNumber: '$cost' },
+                                { $multiply: ['$cost', { $subtract: [1, { $divide: [{ $ifNull: ['$discount', 0] }, 100] }] }] },
+                                { $ifNull: [{ $first: '$catalogue.price.amount' }, 0] },
+                            ],
+                        },
                     ],
                 },
             },

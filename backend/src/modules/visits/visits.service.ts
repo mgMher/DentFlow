@@ -177,12 +177,12 @@ export class VisitsService {
                 treatmentEntryId: String(e._id),
                 ...(catalogue?._id ? { treatmentId: String(catalogue._id) } : {}),
                 description: e.teeth?.length ? `${e.treatmentName} (${e.teeth.join(', ')})` : e.treatmentName,
-                quantity: 1,
+                quantity: e.quantity ?? 1,
                 unitPrice: ownPrice ? e.cost : catalogue?.price?.amount ?? 0,
                 discount: ownPrice && e.discount ? e.discount : 0,
             };
         });
-        const total = items.reduce((s, i) => s + i.unitPrice * (1 - i.discount / 100), 0);
+        const total = items.reduce((s, i) => s + i.unitPrice * i.quantity * (1 - i.discount / 100), 0);
         const issue = BILLERS.includes(viewer.role) && total > 0;
         const invoice = await this.billing.createInvoice(clinicId, oid(viewer.userId), {
             patientId: refId(appointment.patientId),
