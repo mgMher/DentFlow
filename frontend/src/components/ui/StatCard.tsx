@@ -17,13 +17,13 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, icon, color, trend, c
 
     return (
         <Card sx={{ height: '100%' }}>
-            <CardContent sx={{ p: 3 }}>
+            <CardContent sx={{ p: { xs: 2, sm: 3 }, '&:last-child': { pb: { xs: 2, sm: 3 } } }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <Box>
                         <Typography variant="body2" color="text.secondary" gutterBottom>
                             {title}
                         </Typography>
-                        <Typography variant="h4" fontWeight={700}>
+                        <Typography variant="h4" fontWeight={700} sx={{ fontSize: { xs: '1.5rem', sm: undefined } }}>
                             {value}
                         </Typography>
                         {caption && (
@@ -41,7 +41,7 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, icon, color, trend, c
                         )}
                     </Box>
                     <Box sx={{
-                        width: 48, height: 48, borderRadius: 3,
+                        width: { xs: 40, sm: 48 }, height: { xs: 40, sm: 48 }, borderRadius: 3, flexShrink: 0,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         backgroundColor: `${bgColor}14`, color: bgColor,
                     }}>

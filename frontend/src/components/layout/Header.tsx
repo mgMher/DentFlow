@@ -121,7 +121,20 @@ const Header: React.FC<HeaderProps> = ({ sidebarWidth, onMenuClick, themeMode, o
                     onChange={handleLanguageChange}
                     size="small"
                     variant="outlined"
-                    sx={{ minWidth: 100, '& .MuiSelect-select': { py: 0.5, display: 'flex', alignItems: 'center', gap: 1 } }}
+                    inputProps={{ 'aria-label': t('settings.language', 'Language') }}
+                    // Phones: just the flag in the closed picker; the menu still shows names.
+                    renderValue={(code) => {
+                        const lang = LANGUAGES.find((l) => l.code === code);
+                        return (
+                            <>
+                                <span>{lang?.flag}</span>
+                                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                                    {lang?.label}
+                                </Box>
+                            </>
+                        );
+                    }}
+                    sx={{ minWidth: { xs: 0, sm: 100 }, '& .MuiSelect-select': { py: 0.5, display: 'flex', alignItems: 'center', gap: 1 } }}
                 >
                     {LANGUAGES.map((lang) => (
                         <MenuItem key={lang.code} value={lang.code}>

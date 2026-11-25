@@ -13,12 +13,6 @@ import {
     Paper,
     Stack,
     Switch,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
     TextField,
     Typography,
 } from '@mui/material';
@@ -26,7 +20,7 @@ import { Send as SendIcon, Telegram as TelegramIcon } from '@mui/icons-material'
 import { toast } from 'react-toastify';
 import api from '../../api/axios';
 import { settingsActions } from '../../store/settings';
-import { PatientPicker } from '../../components/ui';
+import { DataColumn, DataTable, PatientPicker } from '../../components/ui';
 import ReminderLogChip from '../../components/reminders/ReminderLogChip';
 import { ReminderLogEntry, ReminderSettings, SmsProviderName } from '../../types';
 import { apiErrorMessage } from '../../utils/apiError';
@@ -155,6 +149,25 @@ const RemindersTab: React.FC = () => {
             },
             'toast.saveSuccess',
         );
+
+    const logColumns: DataColumn<ReminderLogEntry>[] = [
+        {
+            key: 'when',
+            label: t('reminders.log.when'),
+            nowrap: true,
+            card: 'subtitle',
+            render: (e) => formatDateTime(e.createdAt, i18n.language),
+        },
+        { key: 'patient', label: t('reminders.log.patient'), card: 'title', render: (e) => patientName(e.patientId as any) },
+        {
+            key: 'appointment',
+            label: t('reminders.log.appointment'),
+            nowrap: true,
+            render: (e) => (typeof e.appointmentId === 'object' ? formatDateTime(e.appointmentId.startTime, i18n.language) : '—'),
+        },
+        { key: 'rule', label: t('reminders.log.rule'), render: (e) => t(`reminders.rules.${e.rule}`) },
+        { key: 'status', label: t('common.status'), card: 'status', render: (e) => <ReminderLogChip entry={e} /> },
+    ];
 
     if (!settings) {
         return error ? <Alert severity="error">{error}</Alert> : null;
@@ -326,7 +339,7 @@ const RemindersTab: React.FC = () => {
                                 label={t('reminders.telegram.token')}
                                 value={botToken}
                                 onChange={(e) => setBotToken(e.target.value.trim())}
-                                sx={{ minWidth: 320, flex: 1 }}
+                                sx={{ minWidth: { xs: '100%', sm: 320 }, flex: 1 }}
                             />
                             <Button variant="contained" disabled={!botToken || busy === 'bot'} onClick={() => connect(botToken)}>
                                 {t('reminders.telegram.connect')}
@@ -404,34 +417,13 @@ const RemindersTab: React.FC = () => {
                         {t('reminders.noneYet')}
                     </Typography>
                 ) : (
-                    <TableContainer sx={{ overflowX: 'auto' }}>
-                        <Table size="small">
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>{t('reminders.log.when')}</TableCell>
-                                    <TableCell>{t('reminders.log.patient')}</TableCell>
-                                    <TableCell>{t('reminders.log.appointment')}</TableCell>
-                                    <TableCell>{t('reminders.log.rule')}</TableCell>
-                                    <TableCell>{t('common.status')}</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {log.map((e) => (
-                                    <TableRow key={e._id}>
-                                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDateTime(e.createdAt, i18n.language)}</TableCell>
-                                        <TableCell>{patientName(e.patientId as any)}</TableCell>
-                                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                            {typeof e.appointmentId === 'object' ? formatDateTime(e.appointmentId.startTime, i18n.language) : '—'}
-                                        </TableCell>
-                                        <TableCell>{t(`reminders.rules.${e.rule}`)}</TableCell>
-                                        <TableCell>
-                                            <ReminderLogChip entry={e} />
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
+                    <DataTable<ReminderLogEntry>
+                        paper={false}
+                        size="small"
+                        rows={log}
+                        rowKey={(e) => e._id}
+                        columns={logColumns}
+                    />
                 )}
             </Paper>
         </Stack>

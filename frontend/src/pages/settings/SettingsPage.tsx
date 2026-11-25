@@ -23,10 +23,6 @@ import {
     DialogTitle,
     DialogContent,
     DialogActions,
-    List,
-    ListItem,
-    ListItemText,
-    ListItemSecondaryAction,
     Divider,
     Chip,
     Alert,
@@ -43,7 +39,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '../../store';
 import { clinicActions } from '../../store/clinic';
 import { scheduleActions } from '../../store/schedule';
-import { PageHeader, LoadingSpinner, ConfirmDialog } from '../../components/ui';
+import { PageHeader, LoadingSpinner, ConfirmDialog, DataTable, DataColumn } from '../../components/ui';
 import { DAYS_OF_WEEK, LANGUAGES, CURRENCY_SYMBOLS, WEEK_ORDER } from '../../utils/constants';
 import { Currency, WorkingHour, TreatmentRoom } from '../../types';
 import { useHttpState } from '../../hooks';
@@ -258,6 +254,37 @@ const SettingsPage: React.FC = () => {
             }),
         );
     };
+
+    // Inactive rooms stay listed, dimmed.
+    const dimmed = (room: TreatmentRoom) => ({ opacity: room.isActive === false ? 0.6 : 1 });
+    const roomColumns: DataColumn<TreatmentRoom>[] = [
+        {
+            key: 'name',
+            label: t('treatments.name'),
+            card: 'title',
+            render: (room) => (
+                <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, ...dimmed(room) }}>
+                    {room.name}
+                    {room.isActive === false && <Chip size="small" label={t('common.inactive')} />}
+                </Box>
+            ),
+        },
+        {
+            key: 'description',
+            label: t('treatments.description'),
+            card: 'subtitle',
+            render: (room) => <Box component="span" sx={dimmed(room)}>{room.description}</Box>,
+        },
+        {
+            key: 'equipment',
+            label: t('settings.equipment'),
+            render: (room) => (
+                <Box component="span" sx={dimmed(room)}>
+                    {room.equipment && room.equipment.length > 0 ? room.equipment.join(', ') : '—'}
+                </Box>
+            ),
+        },
+    ];
 
     if (!clinic) {
         // Never render the forms without the real data: saving defaults would
@@ -525,77 +552,47 @@ const SettingsPage: React.FC = () => {
                             {t('common.noData')}
                         </Typography>
                     ) : (
-                        <List>
-                            {rooms.map((room, index) => (
-                                <React.Fragment key={room._id}>
-                                    {index > 0 && <Divider />}
-                                    <ListItem>
-                                        <ListItemText
-                                            sx={{ opacity: room.isActive === false ? 0.6 : 1 }}
-                                            primary={
-                                                <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
-                                                    {room.name}
-                                                    {room.isActive === false && (
-                                                        <Chip size="small" label={t('common.inactive')} />
-                                                    )}
-                                                </Box>
-                                            }
-                                            secondary={
-                                                <>
-                                                    {room.description && (
-                                                        <Typography variant="body2" component="span">
-                                                            {room.description}
-                                                        </Typography>
-                                                    )}
-                                                    {room.equipment && room.equipment.length > 0 && (
-                                                        <Typography
-                                                            variant="caption"
-                                                            color="text.secondary"
-                                                            component="span"
-                                                            sx={{ display: 'block' }}
-                                                        >
-                                                            {room.equipment.join(', ')}
-                                                        </Typography>
-                                                    )}
-                                                </>
-                                            }
-                                        />
-                                        <ListItemSecondaryAction>
-                                            <Tooltip title={t('common.edit')}>
-                                                <IconButton
-                                                    size="small"
-                                                    onClick={() => handleOpenRoomDialog(room)}
-                                                >
-                                                    <EditIcon fontSize="small" />
-                                                </IconButton>
-                                            </Tooltip>
-                                            {room.isActive === false ? (
-                                                <Tooltip title={t('settings.activateRoom')}>
-                                                    <IconButton
-                                                        size="small"
-                                                        onClick={() =>
-                                                            dispatch(scheduleActions.updateRoom({ id: room._id, data: { isActive: true } }))
-                                                        }
-                                                    >
-                                                        <ActivateIcon fontSize="small" />
-                                                    </IconButton>
-                                                </Tooltip>
-                                            ) : (
-                                                <Tooltip title={t('settings.deactivateRoom')}>
-                                                    <IconButton
-                                                        size="small"
-                                                        color="error"
-                                                        onClick={() => setDeleteRoomId(room._id)}
-                                                    >
-                                                        <DeactivateIcon fontSize="small" />
-                                                    </IconButton>
-                                                </Tooltip>
-                                            )}
-                                        </ListItemSecondaryAction>
-                                    </ListItem>
-                                </React.Fragment>
-                            ))}
-                        </List>
+                        <DataTable<TreatmentRoom>
+                            paper={false}
+                            rows={rooms}
+                            rowKey={(room) => room._id}
+                            columns={roomColumns}
+                            onRowClick={(room) => handleOpenRoomDialog(room)}
+                            actions={(room) => (
+                                <>
+                                    <Tooltip title={t('common.edit')}>
+                                        <IconButton
+                                            size="small"
+                                            onClick={() => handleOpenRoomDialog(room)}
+                                        >
+                                            <EditIcon fontSize="small" />
+                                        </IconButton>
+                                    </Tooltip>
+                                    {room.isActive === false ? (
+                                        <Tooltip title={t('settings.activateRoom')}>
+                                            <IconButton
+                                                size="small"
+                                                onClick={() =>
+                                                    dispatch(scheduleActions.updateRoom({ id: room._id, data: { isActive: true } }))
+                                                }
+                                            >
+                                                <ActivateIcon fontSize="small" />
+                                            </IconButton>
+                                        </Tooltip>
+                                    ) : (
+                                        <Tooltip title={t('settings.deactivateRoom')}>
+                                            <IconButton
+                                                size="small"
+                                                color="error"
+                                                onClick={() => setDeleteRoomId(room._id)}
+                                            >
+                                                <DeactivateIcon fontSize="small" />
+                                            </IconButton>
+                                        </Tooltip>
+                                    )}
+                                </>
+                            )}
+                        />
                     )}
                 </Paper>
 

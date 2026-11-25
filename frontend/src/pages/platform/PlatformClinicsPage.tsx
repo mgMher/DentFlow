@@ -8,12 +8,6 @@ import {
     InputAdornment,
     Link,
     Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
     TextField,
     ToggleButton,
     ToggleButtonGroup,
@@ -22,7 +16,7 @@ import {
 } from '@mui/material';
 import { Search as SearchIcon } from '@mui/icons-material';
 import api from '../../api/axios';
-import { EmptyState, LoadingSpinner, PageHeader } from '../../components/ui';
+import { DataColumn, DataTable, EmptyState, LoadingSpinner, PageHeader } from '../../components/ui';
 import { ClinicState, PlatformClinic } from '../../types';
 import { apiErrorMessage } from '../../utils/apiError';
 import { formatDate, formatDateTime } from '../../utils/formatters';
@@ -67,6 +61,71 @@ const PlatformClinicsPage: React.FC = () => {
     }, [clinics]);
     const shown = clinics?.filter((c) => state === 'all' || c.state === state) ?? [];
 
+    const columns: DataColumn<PlatformClinic>[] = [
+        {
+            key: 'name',
+            label: t('platform.clinic'),
+            card: 'title',
+            cellSx: { minWidth: 180 },
+            render: (c) => (
+                <>
+                    <Link component={RouterLink} to={`/platform/clinics/${c._id}`} fontWeight={600}>{c.name}</Link>
+                    <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{c.email}</Typography>
+                </>
+            ),
+        },
+        {
+            key: 'state',
+            label: t('platform.stateLabel'),
+            card: 'status',
+            render: (c) => (
+                <Tooltip title={c.suspendReason ?? ''}>
+                    <Chip size="small" color={CLINIC_STATE_COLORS[c.state]} label={t(clinicStateKey(c.state))} />
+                </Tooltip>
+            ),
+        },
+        { key: 'plan', label: t('subscription.plan'), render: (c) => planLabel(t, c.subscription?.plan) },
+        {
+            key: 'lastDay',
+            label: t('platform.lastDay'),
+            nowrap: true,
+            render: (c) =>
+                c.subscription?.expiresAt ? formatDate(lastDayOf(c.subscription.expiresAt), 'dd.MM.yyyy', i18n.language) : t('platform.noEnd'),
+        },
+        { key: 'staff', label: t('platform.usage.staff'), align: 'right', hideBelow: 'md', card: 'hidden', render: (c) => c.usage.staff },
+        { key: 'patients', label: t('platform.usage.patients'), align: 'right', render: (c) => c.usage.patients },
+        {
+            key: 'appointments30',
+            label: t('platform.usage.appointments30'),
+            align: 'right',
+            hideBelow: 'lg',
+            card: 'hidden',
+            render: (c) => c.usage.appointments30,
+        },
+        {
+            key: 'invoices30',
+            label: t('platform.usage.invoices30'),
+            align: 'right',
+            hideBelow: 'lg',
+            card: 'hidden',
+            render: (c) => c.usage.invoices30,
+        },
+        {
+            key: 'lastSignIn',
+            label: t('platform.usage.lastSignIn'),
+            nowrap: true,
+            render: (c) => (c.usage.lastSignIn ? formatDateTime(c.usage.lastSignIn, i18n.language) : '—'),
+        },
+        {
+            key: 'created',
+            label: t('platform.created'),
+            nowrap: true,
+            hideBelow: 'md',
+            card: 'hidden',
+            render: (c) => formatDate(c.createdAt, 'dd.MM.yyyy', i18n.language),
+        },
+    ];
+
     return (
         <Box>
             <PageHeader title={t('platform.clinics')} subtitle={t('platform.clinicsSubtitle')} />
@@ -97,49 +156,13 @@ const PlatformClinicsPage: React.FC = () => {
             ) : !shown.length ? (
                 <EmptyState title={t('platform.noClinics')} />
             ) : (
-                <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
-                    <Table size="small">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>{t('platform.clinic')}</TableCell>
-                                <TableCell>{t('platform.stateLabel')}</TableCell>
-                                <TableCell>{t('subscription.plan')}</TableCell>
-                                <TableCell>{t('platform.lastDay')}</TableCell>
-                                <TableCell align="right">{t('platform.usage.staff')}</TableCell>
-                                <TableCell align="right">{t('platform.usage.patients')}</TableCell>
-                                <TableCell align="right">{t('platform.usage.appointments30')}</TableCell>
-                                <TableCell align="right">{t('platform.usage.invoices30')}</TableCell>
-                                <TableCell>{t('platform.usage.lastSignIn')}</TableCell>
-                                <TableCell>{t('platform.created')}</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {shown.map((c) => (
-                                <TableRow key={c._id} hover>
-                                    <TableCell sx={{ minWidth: 180 }}>
-                                        <Link component={RouterLink} to={`/platform/clinics/${c._id}`} fontWeight={600}>{c.name}</Link>
-                                        <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>{c.email}</Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Tooltip title={c.suspendReason ?? ''}>
-                                            <Chip size="small" color={CLINIC_STATE_COLORS[c.state]} label={t(clinicStateKey(c.state))} />
-                                        </Tooltip>
-                                    </TableCell>
-                                    <TableCell>{planLabel(t, c.subscription?.plan)}</TableCell>
-                                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                        {c.subscription?.expiresAt ? formatDate(lastDayOf(c.subscription.expiresAt), 'dd.MM.yyyy', i18n.language) : t('platform.noEnd')}
-                                    </TableCell>
-                                    <TableCell align="right">{c.usage.staff}</TableCell>
-                                    <TableCell align="right">{c.usage.patients}</TableCell>
-                                    <TableCell align="right">{c.usage.appointments30}</TableCell>
-                                    <TableCell align="right">{c.usage.invoices30}</TableCell>
-                                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{c.usage.lastSignIn ? formatDateTime(c.usage.lastSignIn, i18n.language) : '—'}</TableCell>
-                                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(c.createdAt, 'dd.MM.yyyy', i18n.language)}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
+                <DataTable<PlatformClinic>
+                    size="small"
+                    rows={shown}
+                    rowKey={(c) => c._id}
+                    rowHref={(c) => `/platform/clinics/${c._id}`}
+                    columns={columns}
+                />
             )}
         </Box>
     );

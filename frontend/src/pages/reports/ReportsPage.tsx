@@ -426,7 +426,7 @@ const ReportsPage: React.FC = () => {
                                 ) : chartView === 'chart' ? (
                                     <RevenueChart data={rev.byPeriod} groupBy={rev.groupBy} currency={rev.currency} />
                                 ) : (
-                                    <TableContainer sx={{ maxHeight: 360 }}>
+                                    <TableContainer sx={{ maxHeight: 360, overflowX: 'auto' }}>
                                         <Table size="small" stickyHeader>
                                             <TableHead>
                                                 <TableRow>
@@ -438,9 +438,9 @@ const ReportsPage: React.FC = () => {
                                             <TableBody>
                                                 {rev.byPeriod.map((p) => (
                                                     <TableRow key={p.period}>
-                                                        <TableCell>{periodLabel(p.period, rev.groupBy, i18n.language, true)}</TableCell>
+                                                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{periodLabel(p.period, rev.groupBy, i18n.language, true)}</TableCell>
                                                         <TableCell align="right">{p.count}</TableCell>
-                                                        <TableCell align="right">{money(p.total)}</TableCell>
+                                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(p.total)}</TableCell>
                                                     </TableRow>
                                                 ))}
                                             </TableBody>
@@ -531,7 +531,7 @@ const ReportsPage: React.FC = () => {
                                             <TableCell align="right">{row.cancelled}</TableCell>
                                             <TableCell align="right">{row.noShow}</TableCell>
                                             <TableCell align="right">{row.treatmentsDone}</TableCell>
-                                            {withMoney && <TableCell align="right">{money(row.collected)}</TableCell>}
+                                            {withMoney && <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(row.collected)}</TableCell>}
                                         </TableRow>
                                     ))}
                                     {withMoney && !!dp.unassignedCollected && (
@@ -541,7 +541,7 @@ const ReportsPage: React.FC = () => {
                                                     {t('reports.unassigned')}
                                                 </Typography>
                                             </TableCell>
-                                            <TableCell align="right">{money(dp.unassignedCollected)}</TableCell>
+                                            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(dp.unassignedCollected)}</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
@@ -556,7 +556,7 @@ const ReportsPage: React.FC = () => {
                         <NoData />
                     ) : (
                         <TableContainer sx={{ overflowX: 'auto' }}>
-                            <Table size="small">
+                            <Table size="small" sx={{ minWidth: 400 }}>
                                 <TableHead>
                                     <TableRow>
                                         <TableCell>{t('treatments.name')}</TableCell>
@@ -576,7 +576,7 @@ const ReportsPage: React.FC = () => {
                                                 )}
                                             </TableCell>
                                             <TableCell align="right">{row.done}</TableCell>
-                                            {withMoney && <TableCell align="right">{money(row.collected)}</TableCell>}
+                                            {withMoney && <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(row.collected)}</TableCell>}
                                         </TableRow>
                                     ))}
                                 </TableBody>

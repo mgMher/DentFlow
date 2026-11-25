@@ -9,3 +9,5 @@ export { default as PhotoUpload } from './PhotoUpload';
 export { default as DuplicatePatientWarning } from './DuplicatePatientWarning';
 export { default as PatientPicker } from './PatientPicker';
 export { default as PasswordDialog } from './PasswordDialog';
+export { default as DataTable } from './DataTable';
+export type { DataColumn, DataTableProps, CardRole } from './DataTable';

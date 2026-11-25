@@ -16,13 +16,6 @@ import {
     MenuItem,
     Paper,
     Tab,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TablePagination,
-    TableRow,
     Tabs,
     TextField,
     Tooltip,
@@ -47,6 +40,8 @@ import {
     LoadingSpinner,
     PageHeader,
     StatusChip,
+    DataTable,
+    DataColumn,
 } from '../../components/ui';
 import { useHttpState, usePermission } from '../../hooks';
 import StaffStatusDialog from './StaffStatusDialog';
@@ -243,6 +238,61 @@ const StaffListPage: React.FC = () => {
         [t],
     );
 
+    const columns: DataColumn<StaffMember>[] = [
+        {
+            key: 'name',
+            label: t('patients.fullName'),
+            card: 'title',
+            render: (member) => (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                    <Avatar
+                        src={member.avatar || undefined}
+                        sx={{ width: 36, height: 36, fontSize: 14, bgcolor: 'primary.main' }}
+                    >
+                        {getInitials(member.firstName, member.lastName)}
+                    </Avatar>
+                    <Typography variant="body2" sx={{ fontWeight: 'inherit' }}>
+                        {getFullName(member.firstName, member.lastName, member.patronymic)}
+                    </Typography>
+                </Box>
+            ),
+        },
+        {
+            key: 'role',
+            label: t('staff.role'),
+            card: 'subtitle',
+            render: (member) => (
+                <StatusChip
+                    status={member.role === 'dentist' ? 'confirmed' : 'scheduled'}
+                    translationPrefix="staff"
+                    label={t(`staff.${roleTranslationKey(member.role)}`)}
+                />
+            ),
+        },
+        { key: 'email', label: t('patients.email'), hideBelow: 'lg', render: (m) => m.email || '-' },
+        {
+            key: 'phone',
+            label: t('patients.phone'),
+            nowrap: true,
+            render: (m) => (m.phone ? formatArmenianPhone(m.phone) : '-'),
+        },
+        {
+            key: 'specialization',
+            label: t('staff.specialization'),
+            hideBelow: 'md',
+            render: (m) =>
+                m.specialization ? t(`staff.specializations.${m.specialization}`, m.specialization) : '-',
+        },
+        {
+            key: 'status',
+            label: t('common.status'),
+            card: 'status',
+            render: (m) => (
+                <StatusChip status={m.isActive === false ? 'inactive' : 'active'} translationPrefix="common" />
+            ),
+        },
+    ];
+
     // Full-page spinner only before the first response, so an empty search
     // result does not unmount the search box while the user is typing.
     const hasLoaded = staffList.length > 0 || (startedLoading.current && !loading);
@@ -344,122 +394,39 @@ const StaffListPage: React.FC = () => {
                     />
                 )
             ) : (
-                <Paper>
-                    <TableContainer sx={{ overflowX: 'auto' }}>
-                        <Table>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>{t('patients.fullName')}</TableCell>
-                                    <TableCell>{t('staff.role')}</TableCell>
-                                    <TableCell>{t('patients.email')}</TableCell>
-                                    <TableCell>{t('patients.phone')}</TableCell>
-                                    <TableCell>{t('staff.specialization')}</TableCell>
-                                    <TableCell>{t('common.status')}</TableCell>
-                                    <TableCell align="right">{t('common.actions')}</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {staffList.map((member) => (
-                                    <TableRow
-                                        key={member._id}
-                                        hover
-                                        sx={{ cursor: 'pointer' }}
-                                        onClick={() => navigate(`/staff/${member._id}`)}
-                                    >
-                                        <TableCell>
-                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                                                <Avatar
-                                                    src={member.avatar || undefined}
-                                                    sx={{
-                                                        width: 36,
-                                                        height: 36,
-                                                        fontSize: 14,
-                                                        bgcolor: 'primary.main',
-                                                    }}
-                                                >
-                                                    {getInitials(member.firstName, member.lastName)}
-                                                </Avatar>
-                                                <Typography variant="body2">
-                                                    {getFullName(
-                                                        member.firstName,
-                                                        member.lastName,
-                                                        member.patronymic,
-                                                    )}
-                                                </Typography>
-                                            </Box>
-                                        </TableCell>
-                                        <TableCell>
-                                            <StatusChip
-                                                status={member.role === 'dentist' ? 'confirmed' : 'scheduled'}
-                                                translationPrefix="staff"
-                                                label={t(`staff.${roleTranslationKey(member.role)}`)}
-                                            />
-                                        </TableCell>
-                                        <TableCell>{member.email || '-'}</TableCell>
-                                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                            {member.phone ? formatArmenianPhone(member.phone) : '-'}
-                                        </TableCell>
-                                        <TableCell>
-                                            {member.specialization
-                                                ? t(
-                                                      `staff.specializations.${member.specialization}`,
-                                                      member.specialization,
-                                                  )
-                                                : '-'}
-                                        </TableCell>
-                                        <TableCell>
-                                            <StatusChip
-                                                status={member.isActive === false ? 'inactive' : 'active'}
-                                                translationPrefix="common"
-                                            />
-                                        </TableCell>
-                                        <TableCell align="right">
-                                            <Box
-                                                sx={{ display: 'flex', justifyContent: 'flex-end' }}
-                                                onClick={(e) => e.stopPropagation()}
-                                            >
-                                                <Tooltip title={canManageStaff ? t('common.edit') : t('common.view')}>
-                                                    <IconButton
-                                                        size="small"
-                                                        onClick={() => navigate(`/staff/${member._id}`)}
-                                                    >
-                                                        <EditIcon fontSize="small" />
-                                                    </IconButton>
-                                                </Tooltip>
-                                                {canManageStaff && (
-                                                    <Tooltip title={t('staff.changeStatus')}>
-                                                        <IconButton
-                                                            size="small"
-                                                            onClick={(e) => openMenu(e, member)}
-                                                        >
-                                                            <MoreIcon fontSize="small" />
-                                                        </IconButton>
-                                                    </Tooltip>
-                                                )}
-                                            </Box>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-                    <TablePagination
-                        component="div"
-                        count={total}
-                        page={page}
-                        onPageChange={(_e, newPage) => setPage(newPage)}
-                        rowsPerPage={rowsPerPage}
-                        onRowsPerPageChange={(e) => {
-                            setRowsPerPage(parseInt(e.target.value, 10));
+                <DataTable<StaffMember>
+                    rows={staffList}
+                    rowKey={(m) => m._id}
+                    rowHref={(m) => `/staff/${m._id}`}
+                    columns={columns}
+                    actions={(member) => (
+                        <>
+                            <Tooltip title={canManageStaff ? t('common.edit') : t('common.view')}>
+                                <IconButton size="small" onClick={() => navigate(`/staff/${member._id}`)}>
+                                    <EditIcon fontSize="small" />
+                                </IconButton>
+                            </Tooltip>
+                            {canManageStaff && (
+                                <Tooltip title={t('staff.changeStatus')}>
+                                    <IconButton size="small" onClick={(e) => openMenu(e, member)}>
+                                        <MoreIcon fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
+                            )}
+                        </>
+                    )}
+                    pagination={{
+                        count: total,
+                        page,
+                        rowsPerPage,
+                        onPageChange: setPage,
+                        onRowsPerPageChange: (n) => {
+                            setRowsPerPage(n);
                             setPage(0);
-                        }}
-                        rowsPerPageOptions={[10, 20, 50, 100]}
-                        labelRowsPerPage={t('common.rowsPerPage')}
-                        labelDisplayedRows={({ from, to, count }) =>
-                            t('common.displayedRows', { from, to, total: count })
-                        }
-                    />
-                </Paper>
+                        },
+                        rowsPerPageOptions: [10, 20, 50, 100],
+                    }}
+                />
             )}
 
             <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={closeMenu}>

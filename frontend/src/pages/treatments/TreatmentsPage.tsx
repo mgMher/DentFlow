@@ -16,13 +16,6 @@ import {
     InputAdornment,
     MenuItem,
     Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TablePagination,
-    TableRow,
     TextField,
     ToggleButton,
     ToggleButtonGroup,
@@ -38,7 +31,15 @@ import {
 } from '@mui/icons-material';
 import { RootState } from '../../store';
 import { treatmentsActions, TreatmentInput } from '../../store/treatments';
-import { PageHeader, StatusChip, EmptyState, LoadingSpinner, ConfirmDialog } from '../../components/ui';
+import {
+    PageHeader,
+    StatusChip,
+    EmptyState,
+    LoadingSpinner,
+    ConfirmDialog,
+    DataTable,
+    DataColumn,
+} from '../../components/ui';
 import { useHttpState, usePermission } from '../../hooks';
 import { formatCurrency } from '../../utils/formatters';
 import { localizedTreatmentName } from '../../utils/appointments';
@@ -217,6 +218,75 @@ const TreatmentsPage: React.FC = () => {
     const filtered = !!search || category !== 'all' || statusFilter !== 'all';
     const codeTaken = saveFailure.errorCode === 'treatmentCodeTaken';
 
+    const columns: DataColumn<Treatment>[] = [
+        {
+            key: 'name',
+            label: t('treatments.name'),
+            card: 'title',
+            cellSx: { minWidth: 200 },
+            render: (tr) => (
+                <>
+                    <Typography variant="body2" fontWeight={600}>
+                        {localizedTreatmentName(tr)}
+                    </Typography>
+                    {otherNames(tr) && (
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 400 }}>
+                            {otherNames(tr)}
+                        </Typography>
+                    )}
+                </>
+            ),
+        },
+        {
+            key: 'category',
+            label: t('treatments.category'),
+            render: (tr) => (
+                <Chip
+                    label={t(`treatments.${tr.category}`)}
+                    size="small"
+                    variant="outlined"
+                    sx={{ color: CATEGORY_COLORS[tr.category], borderColor: CATEGORY_COLORS[tr.category], fontWeight: 600 }}
+                />
+            ),
+        },
+        {
+            key: 'code',
+            label: t('treatments.code'),
+            nowrap: true,
+            hideBelow: 'md',
+            card: 'hidden',
+            cellSx: { fontFamily: 'monospace' },
+            render: (tr) => tr.code || '—',
+        },
+        {
+            key: 'duration',
+            label: t('treatments.duration'),
+            nowrap: true,
+            render: (tr) => t('appointments.minutes', { count: tr.duration }),
+        },
+        {
+            key: 'price',
+            label: t('treatments.price'),
+            align: 'right',
+            nowrap: true,
+            cellSx: { fontWeight: 600 },
+            render: (tr) => formatCurrency(tr.price.amount, tr.price.currency),
+        },
+        {
+            key: 'toothStatus',
+            label: t('treatments.toothStatus'),
+            hideBelow: 'lg',
+            card: 'hidden',
+            render: (tr) => (tr.toothStatus ? t(toothStatusKey(tr.toothStatus)) : '—'),
+        },
+        {
+            key: 'status',
+            label: t('common.status'),
+            card: 'status',
+            render: (tr) => <StatusChip status={tr.isActive ? 'active' : 'inactive'} translationPrefix="common" />,
+        },
+    ];
+
     if (isLoading && treatments.length === 0 && !filtered && page === 0) {
         return <LoadingSpinner fullPage />;
     }
@@ -298,103 +368,60 @@ const TreatmentsPage: React.FC = () => {
                     />
                 )
             ) : (
-                <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
-                    <Table>
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>{t('treatments.name')}</TableCell>
-                                <TableCell>{t('treatments.category')}</TableCell>
-                                <TableCell>{t('treatments.code')}</TableCell>
-                                <TableCell>{t('treatments.duration')}</TableCell>
-                                <TableCell align="right">{t('treatments.price')}</TableCell>
-                                <TableCell>{t('treatments.toothStatus')}</TableCell>
-                                <TableCell>{t('common.status')}</TableCell>
-                                {canEdit && <TableCell align="right">{t('common.actions')}</TableCell>}
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {treatments.map((tr) => (
-                                <TableRow key={tr._id} hover sx={tr.isActive ? undefined : { opacity: 0.6 }}>
-                                    <TableCell sx={{ minWidth: 200 }}>
-                                        <Typography variant="body2" fontWeight={600}>
-                                            {localizedTreatmentName(tr)}
-                                        </Typography>
-                                        {otherNames(tr) && (
-                                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                                                {otherNames(tr)}
-                                            </Typography>
-                                        )}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Chip
-                                            label={t(`treatments.${tr.category}`)}
-                                            size="small"
-                                            variant="outlined"
-                                            sx={{ color: CATEGORY_COLORS[tr.category], borderColor: CATEGORY_COLORS[tr.category], fontWeight: 600 }}
-                                        />
-                                    </TableCell>
-                                    <TableCell sx={{ fontFamily: 'monospace', whiteSpace: 'nowrap' }}>{tr.code || '—'}</TableCell>
-                                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                        {t('appointments.minutes', { count: tr.duration })}
-                                    </TableCell>
-                                    <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
-                                        {formatCurrency(tr.price.amount, tr.price.currency)}
-                                    </TableCell>
-                                    <TableCell>{tr.toothStatus ? t(toothStatusKey(tr.toothStatus)) : '—'}</TableCell>
-                                    <TableCell>
-                                        <StatusChip status={tr.isActive ? 'active' : 'inactive'} translationPrefix="common" />
-                                    </TableCell>
-                                    {canEdit && (
-                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                            <Tooltip title={t('common.edit')}>
-                                                <IconButton size="small" onClick={() => openEdit(tr)} aria-label={t('common.edit')}>
-                                                    <EditIcon fontSize="small" />
-                                                </IconButton>
-                                            </Tooltip>
-                                            {tr.isActive ? (
-                                                <Tooltip title={t('common.deactivate')}>
-                                                    <IconButton
-                                                        size="small"
-                                                        color="error"
-                                                        onClick={() => setDeactivateTarget(tr)}
-                                                        aria-label={t('common.deactivate')}
-                                                    >
-                                                        <DeactivateIcon fontSize="small" />
-                                                    </IconButton>
-                                                </Tooltip>
-                                            ) : (
-                                                <Tooltip title={t('treatments.reactivate')}>
-                                                    <IconButton
-                                                        size="small"
-                                                        color="primary"
-                                                        onClick={() => dispatch(treatmentsActions.reactivateTreatment(tr._id))}
-                                                        aria-label={t('treatments.reactivate')}
-                                                    >
-                                                        <ReactivateIcon fontSize="small" />
-                                                    </IconButton>
-                                                </Tooltip>
-                                            )}
-                                        </TableCell>
-                                    )}
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                    <TablePagination
-                        component="div"
-                        count={total}
-                        page={page}
-                        onPageChange={(_, p) => setPage(p)}
-                        rowsPerPage={rowsPerPage}
-                        onRowsPerPageChange={(e) => {
-                            setRowsPerPage(Number(e.target.value));
+                <DataTable<Treatment>
+                    rows={treatments}
+                    rowKey={(tr) => tr._id}
+                    columns={columns}
+                    onRowClick={canEdit ? openEdit : undefined}
+                    rowSx={(tr) => (tr.isActive ? undefined : { opacity: 0.6 })}
+                    actions={
+                        canEdit
+                            ? (tr) => (
+                                  <>
+                                      <Tooltip title={t('common.edit')}>
+                                          <IconButton size="small" onClick={() => openEdit(tr)} aria-label={t('common.edit')}>
+                                              <EditIcon fontSize="small" />
+                                          </IconButton>
+                                      </Tooltip>
+                                      {tr.isActive ? (
+                                          <Tooltip title={t('common.deactivate')}>
+                                              <IconButton
+                                                  size="small"
+                                                  color="error"
+                                                  onClick={() => setDeactivateTarget(tr)}
+                                                  aria-label={t('common.deactivate')}
+                                              >
+                                                  <DeactivateIcon fontSize="small" />
+                                              </IconButton>
+                                          </Tooltip>
+                                      ) : (
+                                          <Tooltip title={t('treatments.reactivate')}>
+                                              <IconButton
+                                                  size="small"
+                                                  color="primary"
+                                                  onClick={() => dispatch(treatmentsActions.reactivateTreatment(tr._id))}
+                                                  aria-label={t('treatments.reactivate')}
+                                              >
+                                                  <ReactivateIcon fontSize="small" />
+                                              </IconButton>
+                                          </Tooltip>
+                                      )}
+                                  </>
+                              )
+                            : undefined
+                    }
+                    pagination={{
+                        count: total,
+                        page,
+                        rowsPerPage,
+                        onPageChange: setPage,
+                        onRowsPerPageChange: (n) => {
+                            setRowsPerPage(n);
                             setPage(0);
-                        }}
-                        rowsPerPageOptions={[20, 50, 100]}
-                        labelRowsPerPage={t('common.rowsPerPage')}
-                        labelDisplayedRows={({ from, to, count }) => t('common.displayedRows', { from, to, total: count })}
-                    />
-                </TableContainer>
+                        },
+                        rowsPerPageOptions: [20, 50, 100],
+                    }}
+                />
             )}
 
             {/* Create / Edit Dialog */}

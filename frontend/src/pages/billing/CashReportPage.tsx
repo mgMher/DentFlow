@@ -10,12 +10,6 @@ import {
     IconButton,
     InputAdornment,
     Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
     TextField,
     Typography,
 } from '@mui/material';
@@ -33,7 +27,7 @@ import {
 import { addDays, format, parseISO } from 'date-fns';
 import { toast } from 'react-toastify';
 import api from '../../api/axios';
-import { LoadingSpinner, PageHeader, StatCard } from '../../components/ui';
+import { DataColumn, DataTable, LoadingSpinner, PageHeader, StatCard } from '../../components/ui';
 import BillingNav from '../../components/billing/BillingNav';
 import { usePermission } from '../../hooks';
 import { CashReport, CashReportLine } from '../../types';
@@ -44,6 +38,8 @@ import { patientName, staffName } from '../../utils/references';
 import { toLocalDateString } from '../../utils/dates';
 
 const unwrap = (res: { data: any }) => res.data?.data ?? res.data;
+type MethodRow = CashReport['byMethod'][number];
+type CashierRow = CashReport['byCashier'][number];
 
 /**
  * The day's money (F5 "Z-report"): received and refunded by method and by
@@ -116,53 +112,106 @@ const CashReportPage: React.FC = () => {
         }
     };
 
-    const LineTable: React.FC<{ lines: CashReportLine[]; refunds?: boolean }> = ({ lines, refunds }) => (
-        <TableContainer sx={{ overflowX: 'auto' }}>
-            <Table size="small">
-                <TableHead>
-                    <TableRow>
-                        <TableCell>{t('cash.time')}</TableCell>
-                        <TableCell>{t('cash.patient')}</TableCell>
-                        <TableCell>{t('billing.invoice')}</TableCell>
-                        <TableCell>{t('billing.paymentMethod')}</TableCell>
-                        <TableCell align="right">{t('billing.amount')}</TableCell>
-                        {!refunds && <TableCell>{t('fiscal.column')}</TableCell>}
-                        <TableCell>{refunds ? t('cash.refundedBy') : t('cash.cashier')}</TableCell>
-                    </TableRow>
-                </TableHead>
-                <TableBody>
-                    {lines.map((l) => (
-                        <TableRow key={`${l._id}-${refunds ? 'r' : 'p'}`}>
-                            <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatTime(l.at)}</TableCell>
-                            <TableCell>{patientName(l.patient as any)}</TableCell>
-                            <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                {l.invoiceId ? (
-                                    <Button
-                                        size="small"
-                                        sx={{ p: 0, minWidth: 0 }}
-                                        onClick={() => navigate(`/billing/${l.invoiceId}`)}
-                                    >
-                                        {l.invoiceNumber}
-                                    </Button>
-                                ) : (
-                                    <Typography variant="body2" color="text.secondary">
-                                        {t('cash.onAccount')}
-                                    </Typography>
-                                )}
-                            </TableCell>
-                            <TableCell>{t(paymentMethodKey(l.method))}</TableCell>
-                            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                {money(l.amount)}
-                                {!refunds && l.refunded && <Chip size="small" label={t('cash.refundedLater')} sx={{ ml: 1 }} />}
-                            </TableCell>
-                            {!refunds && <TableCell sx={{ whiteSpace: 'nowrap' }}>{l.fiscalNumber ?? '—'}</TableCell>}
-                            <TableCell>{l.by}</TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </TableContainer>
+    const lineColumns = (refunds: boolean): DataColumn<CashReportLine>[] => [
+        { key: 'time', label: t('cash.time'), nowrap: true, card: 'subtitle', render: (l) => formatTime(l.at) },
+        { key: 'patient', label: t('cash.patient'), card: 'title', render: (l) => patientName(l.patient as any) },
+        {
+            key: 'invoice',
+            label: t('billing.invoice'),
+            nowrap: true,
+            render: (l) =>
+                l.invoiceId ? (
+                    <Button size="small" sx={{ p: 0, minWidth: 0 }} onClick={() => navigate(`/billing/${l.invoiceId}`)}>
+                        {l.invoiceNumber}
+                    </Button>
+                ) : (
+                    <Typography variant="body2" color="text.secondary">
+                        {t('cash.onAccount')}
+                    </Typography>
+                ),
+        },
+        { key: 'method', label: t('billing.paymentMethod'), render: (l) => t(paymentMethodKey(l.method)) },
+        {
+            key: 'amount',
+            label: t('billing.amount'),
+            align: 'right',
+            // One line in the table; the "refunded later" chip may wrap on a phone card.
+            cellSx: { whiteSpace: 'nowrap' },
+            render: (l) => (
+                <>
+                    <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{money(l.amount)}</Box>
+                    {!refunds && l.refunded && <Chip size="small" label={t('cash.refundedLater')} sx={{ ml: 1 }} />}
+                </>
+            ),
+        },
+        ...(refunds
+            ? []
+            : [{ key: 'fiscal', label: t('fiscal.column'), nowrap: true, render: (l: CashReportLine) => l.fiscalNumber ?? '—' }]),
+        {
+            key: 'by',
+            label: refunds ? t('cash.refundedBy') : t('cash.cashier'),
+            card: refunds ? 'field' : 'hidden',
+            render: (l) => l.by,
+        },
+    ];
+
+    // Lines with an invoice open it; payments on account have no page to open.
+    const lineTable = (lines: CashReportLine[], refunds = false) => (
+        <DataTable<CashReportLine>
+            paper={false}
+            size="small"
+            rows={lines}
+            rowKey={(l) => `${l._id}-${refunds ? 'r' : 'p'}`}
+            rowHref={(l) => (l.invoiceId ? `/billing/${l.invoiceId}` : undefined)}
+            rowSx={(l) => (l.invoiceId ? undefined : { cursor: 'default' })}
+            columns={lineColumns(refunds)}
+        />
     );
+
+    const methodColumns: DataColumn<MethodRow>[] = [
+        {
+            key: 'method',
+            label: t('billing.paymentMethod'),
+            card: 'title',
+            render: (m) => `${t(paymentMethodKey(m.method))} (${m.count})`,
+        },
+        { key: 'received', label: t('cash.received'), align: 'right', nowrap: true, render: (m) => money(m.received) },
+        {
+            key: 'refunded',
+            label: t('cash.refunded'),
+            align: 'right',
+            nowrap: true,
+            render: (m) => (m.refunded ? money(m.refunded) : '—'),
+        },
+        {
+            key: 'net',
+            label: t('cash.net'),
+            align: 'right',
+            nowrap: true,
+            cellSx: { fontWeight: 600 },
+            render: (m) => money(m.net),
+        },
+    ];
+
+    const cashierColumns: DataColumn<CashierRow>[] = [
+        { key: 'name', label: t('cash.cashier'), card: 'title', render: (c) => c.name || '—' },
+        { key: 'received', label: t('cash.received'), align: 'right', nowrap: true, render: (c) => money(c.received) },
+        {
+            key: 'refunded',
+            label: t('cash.refunded'),
+            align: 'right',
+            nowrap: true,
+            render: (c) => (c.refunded ? money(c.refunded) : '—'),
+        },
+        {
+            key: 'cash',
+            label: t('cash.cashNet'),
+            align: 'right',
+            nowrap: true,
+            cellSx: { fontWeight: 600 },
+            render: (c) => money(c.cash),
+        },
+    ];
 
     return (
         <Box>
@@ -278,32 +327,13 @@ const CashReportPage: React.FC = () => {
                                 <Typography variant="subtitle1" fontWeight={600} gutterBottom>
                                     {t('cash.byMethod')}
                                 </Typography>
-                                <TableContainer sx={{ overflowX: 'auto' }}>
-                                    <Table size="small">
-                                        <TableHead>
-                                            <TableRow>
-                                                <TableCell>{t('billing.paymentMethod')}</TableCell>
-                                                <TableCell align="right">{t('cash.received')}</TableCell>
-                                                <TableCell align="right">{t('cash.refunded')}</TableCell>
-                                                <TableCell align="right">{t('cash.net')}</TableCell>
-                                            </TableRow>
-                                        </TableHead>
-                                        <TableBody>
-                                            {report.byMethod.map((m) => (
-                                                <TableRow key={m.method}>
-                                                    <TableCell>
-                                                        {t(paymentMethodKey(m.method))} ({m.count})
-                                                    </TableCell>
-                                                    <TableCell align="right">{money(m.received)}</TableCell>
-                                                    <TableCell align="right">{m.refunded ? money(m.refunded) : '—'}</TableCell>
-                                                    <TableCell align="right" sx={{ fontWeight: 600 }}>
-                                                        {money(m.net)}
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                </TableContainer>
+                                <DataTable<MethodRow>
+                                    paper={false}
+                                    size="small"
+                                    rows={report.byMethod}
+                                    rowKey={(m) => m.method}
+                                    columns={methodColumns}
+                                />
                             </Paper>
                         </Grid>
                         <Grid item xs={12} lg={6}>
@@ -316,32 +346,13 @@ const CashReportPage: React.FC = () => {
                                         {t('cash.nothing')}
                                     </Typography>
                                 ) : (
-                                    <TableContainer sx={{ overflowX: 'auto' }}>
-                                        <Table size="small">
-                                            <TableHead>
-                                                <TableRow>
-                                                    <TableCell>{t('cash.cashier')}</TableCell>
-                                                    <TableCell align="right">{t('cash.received')}</TableCell>
-                                                    <TableCell align="right">{t('cash.refunded')}</TableCell>
-                                                    <TableCell align="right">{t('cash.cashNet')}</TableCell>
-                                                </TableRow>
-                                            </TableHead>
-                                            <TableBody>
-                                                {report.byCashier.map((c) => (
-                                                    <TableRow key={c.name}>
-                                                        <TableCell>{c.name || '—'}</TableCell>
-                                                        <TableCell align="right">{money(c.received)}</TableCell>
-                                                        <TableCell align="right">
-                                                            {c.refunded ? money(c.refunded) : '—'}
-                                                        </TableCell>
-                                                        <TableCell align="right" sx={{ fontWeight: 600 }}>
-                                                            {money(c.cash)}
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </TableContainer>
+                                    <DataTable<CashierRow>
+                                        paper={false}
+                                        size="small"
+                                        rows={report.byCashier}
+                                        rowKey={(c) => c.name}
+                                        columns={cashierColumns}
+                                    />
                                 )}
                             </Paper>
                         </Grid>
@@ -454,7 +465,7 @@ const CashReportPage: React.FC = () => {
                             {t('cash.payments')}
                         </Typography>
                         {report.payments.length ? (
-                            <LineTable lines={report.payments} />
+                            lineTable(report.payments)
                         ) : (
                             <Typography variant="body2" color="text.secondary">
                                 {t('cash.nothing')}
@@ -466,7 +477,7 @@ const CashReportPage: React.FC = () => {
                             <Typography variant="subtitle1" fontWeight={600} gutterBottom>
                                 {t('cash.refunds')}
                             </Typography>
-                            <LineTable lines={report.refunds} refunds />
+                            {lineTable(report.refunds, true)}
                         </Paper>
                     )}
                 </>

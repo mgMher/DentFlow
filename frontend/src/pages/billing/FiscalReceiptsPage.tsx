@@ -9,19 +9,13 @@ import {
     Chip,
     Link,
     Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
     TextField,
     ToggleButton,
     ToggleButtonGroup,
     Typography,
 } from '@mui/material';
 import api from '../../api/axios';
-import { EmptyState, LoadingSpinner, PageHeader } from '../../components/ui';
+import { DataColumn, DataTable, EmptyState, LoadingSpinner, PageHeader } from '../../components/ui';
 import BillingNav from '../../components/billing/BillingNav';
 import FiscalNumberDialog from '../../components/billing/FiscalNumberDialog';
 import { FiscalReceipt } from '../../types';
@@ -61,6 +55,66 @@ const FiscalReceiptsPage: React.FC = () => {
     const today = toLocalDateString();
     const summary = (r: FiscalReceipt) => `${formatCurrency(r.amount, r.currency)} · ${t(paymentMethodKey(r.method))} · ${formatDateTime(r.date, i18n.language)}`;
 
+    const columns: DataColumn<FiscalReceipt>[] = [
+        {
+            key: 'date',
+            label: t('common.date'),
+            nowrap: true,
+            card: 'subtitle',
+            render: (r) => formatDateTime(r.date, i18n.language),
+        },
+        {
+            key: 'patient',
+            label: t('cash.patient'),
+            card: 'title',
+            render: (r) =>
+                r.patient ? (
+                    <Link component={RouterLink} to={`/patients/${r.patient._id}?tab=billing`}>
+                        {getFullName(r.patient.firstName, r.patient.lastName, r.patient.patronymic)}
+                    </Link>
+                ) : (
+                    '—'
+                ),
+        },
+        {
+            key: 'invoices',
+            label: t('billing.invoices'),
+            render: (r) => (
+                <>
+                    {r.invoices.map((i) => (
+                        <Link key={i._id} component={RouterLink} to={`/billing/${i._id}`} sx={{ mr: 1, whiteSpace: 'nowrap' }}>{i.invoiceNumber}</Link>
+                    ))}
+                    {r.onAccount && <Chip size="small" variant="outlined" label={t('fiscal.onAccount')} />}
+                </>
+            ),
+        },
+        { key: 'method', label: t('billing.paymentMethod'), hideBelow: 'md', render: (r) => t(paymentMethodKey(r.method)) },
+        {
+            key: 'amount',
+            label: t('billing.amount'),
+            align: 'right',
+            // One line in the table; the "refunded later" note may wrap on a phone card.
+            cellSx: { whiteSpace: 'nowrap' },
+            render: (r) => (
+                <>
+                    <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{formatCurrency(r.amount, r.currency)}</Box>
+                    {r.refunded && <Typography variant="caption" color="warning.main" component="div">{t('cash.refundedLater')}</Typography>}
+                </>
+            ),
+        },
+        {
+            key: 'fiscal',
+            label: t('fiscal.column'),
+            nowrap: true,
+            render: (r) =>
+                r.fiscalNumber ? (
+                    <Link component="button" variant="body2" onClick={() => setEditing(r)}>{r.fiscalNumber}</Link>
+                ) : (
+                    <Button size="small" variant="outlined" onClick={() => setEditing(r)}>{t('fiscal.add')}</Button>
+                ),
+        },
+    ];
+
     return (
         <Box>
             <PageHeader title={t('billing.title')} />
@@ -87,54 +141,15 @@ const FiscalReceiptsPage: React.FC = () => {
             ) : !data.items.length ? (
                 <EmptyState title={t(status === 'missing' ? 'fiscal.noneMissing' : 'fiscal.none')} />
             ) : (
-                <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
-                    <Table size="small">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>{t('common.date')}</TableCell>
-                                <TableCell>{t('cash.patient')}</TableCell>
-                                <TableCell>{t('billing.invoices')}</TableCell>
-                                <TableCell>{t('billing.paymentMethod')}</TableCell>
-                                <TableCell align="right">{t('billing.amount')}</TableCell>
-                                <TableCell>{t('fiscal.column')}</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {data.items.map((r) => (
-                                <TableRow key={r.receiptKey} hover>
-                                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDateTime(r.date, i18n.language)}</TableCell>
-                                    <TableCell>
-                                        {r.patient ? (
-                                            <Link component={RouterLink} to={`/patients/${r.patient._id}?tab=billing`}>
-                                                {getFullName(r.patient.firstName, r.patient.lastName, r.patient.patronymic)}
-                                            </Link>
-                                        ) : (
-                                            '—'
-                                        )}
-                                    </TableCell>
-                                    <TableCell>
-                                        {r.invoices.map((i) => (
-                                            <Link key={i._id} component={RouterLink} to={`/billing/${i._id}`} sx={{ mr: 1, whiteSpace: 'nowrap' }}>{i.invoiceNumber}</Link>
-                                        ))}
-                                        {r.onAccount && <Chip size="small" variant="outlined" label={t('fiscal.onAccount')} />}
-                                    </TableCell>
-                                    <TableCell>{t(paymentMethodKey(r.method))}</TableCell>
-                                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                        {formatCurrency(r.amount, r.currency)}
-                                        {r.refunded && <Typography variant="caption" color="warning.main" component="div">{t('cash.refundedLater')}</Typography>}
-                                    </TableCell>
-                                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                        {r.fiscalNumber ? (
-                                            <Link component="button" variant="body2" onClick={() => setEditing(r)}>{r.fiscalNumber}</Link>
-                                        ) : (
-                                            <Button size="small" variant="outlined" onClick={() => setEditing(r)}>{t('fiscal.add')}</Button>
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
+                <DataTable<FiscalReceipt>
+                    size="small"
+                    rows={data.items}
+                    rowKey={(r) => r.receiptKey}
+                    // A row opens its invoice; payments on account have none to open.
+                    rowHref={(r) => (r.invoices[0] ? `/billing/${r.invoices[0]._id}` : undefined)}
+                    rowSx={(r) => (r.invoices.length ? undefined : { cursor: 'default' })}
+                    columns={columns}
+                />
             )}
 
             <FiscalNumberDialog

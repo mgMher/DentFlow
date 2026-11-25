@@ -7,13 +7,6 @@ import {
     IconButton,
     MenuItem,
     Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TablePagination,
-    TableRow,
     TextField,
     ToggleButton,
     ToggleButtonGroup,
@@ -35,7 +28,7 @@ import { RootState } from '../../store';
 import { appointmentsActions, AppointmentFilters } from '../../store/appointments';
 import { staffActions } from '../../store/staff';
 import { scheduleActions } from '../../store/schedule';
-import { EmptyState, LoadingSpinner, PageHeader, StatusChip } from '../../components/ui';
+import { DataColumn, DataTable, EmptyState, LoadingSpinner, PageHeader, StatusChip } from '../../components/ui';
 import AppointmentFormDialog from '../../components/appointments/AppointmentFormDialog';
 import ScheduleView, { ScheduleMode, ScheduleMove, ScheduleSlot } from '../../components/appointments/ScheduleView';
 import MoveAppointmentDialog from '../../components/appointments/MoveAppointmentDialog';
@@ -282,37 +275,34 @@ const AppointmentsPage: React.FC = () => {
 
     const dayItems = byDay.get(selectedDay) || [];
 
-    const renderRows = (items: Appointment[], showDate: boolean) => (
-        <TableContainer>
-            <Table size="small">
-                <TableHead>
-                    <TableRow>
-                        <TableCell>{showDate ? t('appointments.date') : t('appointments.time')}</TableCell>
-                        <TableCell>{t('appointments.patient')}</TableCell>
-                        <TableCell>{t('appointments.dentist')}</TableCell>
-                        <TableCell>{t('appointments.visitFor')}</TableCell>
-                        <TableCell>{t('common.status')}</TableCell>
-                    </TableRow>
-                </TableHead>
-                <TableBody>
-                    {items.map((appt) => (
-                        <TableRow key={appt._id} hover sx={{ cursor: 'pointer' }} onClick={() => setPanelId(appt._id)}>
-                            <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                {showDate && `${formatDate(appt.startTime)} `}
-                                {formatTime(appt.startTime)}–{formatTime(appt.endTime)}
-                            </TableCell>
-                            <TableCell>{patientName(appt.patientId)}</TableCell>
-                            <TableCell>{staffName(appt.dentistId)}</TableCell>
-                            <TableCell sx={{ maxWidth: 260, overflowWrap: 'anywhere' }}>{appointmentLabel(appt)}</TableCell>
-                            <TableCell>
-                                <StatusChip status={appt.status} label={t(statusKey(appt.status))} />
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </TableContainer>
-    );
+    const columnsFor = (showDate: boolean): DataColumn<Appointment>[] => [
+        {
+            key: 'time',
+            label: showDate ? t('appointments.date') : t('appointments.time'),
+            card: 'subtitle',
+            nowrap: true,
+            render: (appt) => (
+                <>
+                    {showDate && `${formatDate(appt.startTime)} `}
+                    {formatTime(appt.startTime)}–{formatTime(appt.endTime)}
+                </>
+            ),
+        },
+        { key: 'patient', label: t('appointments.patient'), card: 'title', render: (appt) => patientName(appt.patientId) },
+        { key: 'dentist', label: t('appointments.dentist'), render: (appt) => staffName(appt.dentistId) },
+        {
+            key: 'visitFor',
+            label: t('appointments.visitFor'),
+            cellSx: { maxWidth: 260, overflowWrap: 'anywhere' },
+            render: (appt) => appointmentLabel(appt),
+        },
+        {
+            key: 'status',
+            label: t('common.status'),
+            card: 'status',
+            render: (appt) => <StatusChip status={appt.status} label={t(statusKey(appt.status))} />,
+        },
+    ];
 
     return (
         <Box>
@@ -331,11 +321,15 @@ const AppointmentsPage: React.FC = () => {
             />
 
             <Paper sx={{ p: 2, mb: 2, display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5, width: { xs: '100%', sm: 'auto' } }}>
                     <IconButton size="small" onClick={() => shift(-1)} aria-label={t('common.previous')}>
                         <ChevronLeftIcon />
                     </IconButton>
-                    <Typography variant="subtitle1" fontWeight={600} sx={{ minWidth: 160, textAlign: 'center', textTransform: 'capitalize' }}>
+                    <Typography
+                        variant="subtitle1"
+                        fontWeight={600}
+                        sx={{ minWidth: { xs: 0, sm: 160 }, flex: { xs: 1, sm: 'none' }, textAlign: 'center', textTransform: 'capitalize' }}
+                    >
                         {monthTitle}
                     </Typography>
                     <IconButton size="small" onClick={() => shift(1)} aria-label={t('common.next')}>
@@ -453,31 +447,44 @@ const AppointmentsPage: React.FC = () => {
                                 </Button>
                             )}
                         </Box>
-                        {dayItems.length ? renderRows(dayItems, false) : <EmptyState title={t('appointments.noAppointmentsDay')} />}
+                        {dayItems.length ? (
+                            <Box sx={{ px: { xs: 2, sm: 0 }, pb: { xs: 2, sm: 0 } }}>
+                                <DataTable<Appointment>
+                                    rows={dayItems}
+                                    rowKey={(appt) => appt._id}
+                                    columns={columnsFor(false)}
+                                    onRowClick={(appt) => setPanelId(appt._id)}
+                                    size="small"
+                                    paper={false}
+                                />
+                            </Box>
+                        ) : (
+                            <EmptyState title={t('appointments.noAppointmentsDay')} />
+                        )}
                     </Paper>
                 </>
+            ) : list.length ? (
+                <DataTable<Appointment>
+                    rows={list}
+                    rowKey={(appt) => appt._id}
+                    columns={columnsFor(true)}
+                    onRowClick={(appt) => setPanelId(appt._id)}
+                    size="small"
+                    pagination={{
+                        count: total,
+                        page,
+                        rowsPerPage,
+                        onPageChange: setPage,
+                        onRowsPerPageChange: (n) => {
+                            setRowsPerPage(n);
+                            setPage(0);
+                        },
+                        rowsPerPageOptions: [10, 20, 50, 100],
+                    }}
+                />
             ) : (
                 <Paper>
-                    {listLoading && !list.length ? (
-                        <LoadingSpinner />
-                    ) : list.length ? (
-                        renderRows(list, true)
-                    ) : (
-                        <EmptyState title={t('appointments.noAppointmentsMonth')} />
-                    )}
-                    <TablePagination
-                        component="div"
-                        count={total}
-                        page={page}
-                        onPageChange={(_, p) => setPage(p)}
-                        rowsPerPage={rowsPerPage}
-                        onRowsPerPageChange={(e) => {
-                            setRowsPerPage(parseInt(e.target.value, 10));
-                            setPage(0);
-                        }}
-                        rowsPerPageOptions={[10, 20, 50, 100]}
-                        labelRowsPerPage={t('common.rowsPerPage')}
-                    />
+                    {listLoading ? <LoadingSpinner /> : <EmptyState title={t('appointments.noAppointmentsMonth')} />}
                 </Paper>
             )}
 

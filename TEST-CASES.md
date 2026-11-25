@@ -932,6 +932,21 @@ A patient with two finished visits by two dentists: visit 1 a filling (36) and a
 | QF-09 | Settings tabs | Settings | No empty "Notifications" tab | PASS (browser) |
 | QF-10 | Dentist dashboard | Dentist → dashboard | Only their own appointments and treatments; no payments, invoices or new patients | PASS (browser + e2e) |
 
+## 40. F18 — tables and phone layout
+
+| ID | What to test | Steps | Expected | Status |
+|---|---|---|---|---|
+| TL-01 | No sideways page scroll | Open patients, staff, services, schedule, invoices, debtors, fiscal, cash, appointments, settings, reports, patient tabs at 375px and 800px | The page never scrolls sideways; wide tables scroll inside their box | PASS (browser) |
+| TL-02 | Actions never cut off | At 800px scroll a wide table (patients, services) sideways | The actions column stays pinned on the right with a shadow | PASS (browser) |
+| TL-03 | Cards on phones | Patients list at 375px | One card per patient: name + avatar, status chip, phone, last visit, actions at the bottom | PASS (browser) |
+| TL-04 | Whole row opens | Click a patient row (not an icon) | The patient opens; Ctrl/⌘-click opens a new tab | PASS (browser for the click; new tab by code review) |
+| TL-05 | Row controls still work | Click a row's ⋮ / edit / delete | Only that action runs; the row doesn't open | PASS (code review: the actions cell stops the click) |
+| TL-06 | Appointment card | Appointments → List at 375px, tap a card | The visit panel opens full width | PASS (browser) |
+| TL-07 | Services by role | Admin clicks a service row; dentist clicks one | Admin: edit dialog; dentist: nothing (no edit right) | PASS (code review) |
+| TL-08 | Editors keep tables | New invoice at 375px | Line table scrolls inside its card; delete stays visible | PASS (browser) |
+| TL-09 | Print | Print an invoice / cash report | No action buttons on paper | PASS (code review) |
+| TL-10 | Phone chrome | Any page at 375px | Language picker shows the flag only; stat tiles compact; calendar month row wraps with "Today" visible | PASS (browser) |
+
 ---
 
 ## Known gaps (not bugs — not yet built)

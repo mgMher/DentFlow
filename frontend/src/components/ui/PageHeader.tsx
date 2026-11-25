@@ -17,7 +17,9 @@ const PageHeader: React.FC<PageHeaderProps> = ({
     return (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, mb: 3 }}>
             <Box sx={{ minWidth: 0 }}>
-                <Typography variant="h4" fontWeight={700}>{title}</Typography>
+                <Typography variant="h4" fontWeight={700} sx={{ fontSize: { xs: '1.625rem', sm: undefined }, overflowWrap: 'anywhere' }}>
+                    {title}
+                </Typography>
                 {subtitle && (
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                         {subtitle}

@@ -272,7 +272,7 @@ built from treatment entries. Reports come after billing because they read billi
 | F15 | ✅ Visit panel: chart, work done today, clinical note, finish → bill — built 2026-11-23, see below | Visit, chart and invoice are not one flow |
 | F16 | ✅ Invoices from unbilled work across visits — built 2026-11-23, see below | One invoice per visit only |
 | F17 | ✅ Quick fixes: plan price × teeth, raw codes, typos and wording, Monday-first week, empty settings tab, own activity — built 2026-11-25, see below | Small things that look unfinished |
-| F18 | Tables and phone layout: actions never cut off, cards on phones — planned (review phase 2) | Actions hidden behind sideways scrolling |
+| F18 | ✅ Tables and phone layout: actions never cut off, cards on phones — built 2026-11-25, see below | Actions hidden behind sideways scrolling |
 | F19 | Treatments in the clinic's language, Armenian default catalog, clinic categories — planned (review phase 2) | English name required, US codes |
 | F20 | Chart ↔ treatment plans as one, tooth drawings, several teeth at once, more conditions, ICD-10 — planned (review phase 2) | Two "planned" lists; abstract squares |
 | F21 | Patient card: alerts, balance, quick actions; patient list columns and filters — planned (review phase 2) | Reception works from the card |
@@ -530,6 +530,37 @@ Decisions (agreed 2026-11-25): a quantity per item, set to the number of teeth a
 - [x] **Settings:** the empty "Notifications" tab removed
 - [x] **Dashboard for dentists:** "Recent activity" shows their own appointments and treatments only — no new patients, invoices or payments of the clinic
 - [x] Tests: `test/e2e/quick-fixes.e2e-spec.ts` (3); one F15 expectation follows per-tooth pricing (a filling on 36 and 37 is two units); browser walk (plan item on 36 + 46 → quantity 2, 700,000 ֏; settings tabs and Monday-first hours; audit reason; dentist dashboard)
+
+### F18 — Tables and phone layout — ✅ built 2026-11-25, branch `feat/f18-tables-phone`
+
+Decisions (agreed 2026-11-25): row actions in a sticky last column; cards on phones; every main list goes through one shared component (editors and reports only get sticky actions and their own sideways scroll); the whole row opens what it stands for.
+
+- [x] **One list component** (`components/ui/DataTable.tsx`). On screens 600px and wider it shows a table; the actions column is pinned to the right with a soft shadow, so it never scrolls out of view. The column header is kept for screen readers only. Narrow screens drop the less important columns first (`hideBelow`).
+- [x] **Cards on phones.** Below 600px each row becomes a card. The card shows the title, the status chip at top right, a second line, 2–4 facts as "label: value", and the actions at the bottom. Pagination stays, without the rows-per-page picker.
+- [x] **Whole row opens.** A click anywhere on the row or card opens its page or dialog: patient, staff member, invoice, appointment (the visit panel), clinic, service (the edit dialog, for those who may edit). Controls inside the row still work on their own, and selecting text doesn't open the row. Ctrl/⌘-click or a middle click opens a new tab, and Enter opens the row from the keyboard.
+- [x] **Converted lists:**
+  - patients, staff, services, rooms and blocked times;
+  - invoices, debtors and unbilled work;
+  - fiscal receipts, plus the cash report's payments, refunds and its by-method and by-cashier tables;
+  - appointments (the list view and the day list under the month);
+  - the patient card's visits, invoices and treatments;
+  - the platform's clinics, admins and a clinic's admins;
+  - the clinic rooms list in Settings and the reminders log.
+- [x] **Sticky actions only.** These stay tables and scroll sideways inside their own box, with the actions pinned (`utils/tableSx.ts`) and hidden on paper:
+  - the invoice editor's lines;
+  - the invoice's lines and payments;
+  - the treatment plan's items;
+  - the patient's account statement and the take-payment dialog;
+  - the reports and commission tables.
+- [x] **Phone fixes:**
+  - stat tiles are compact;
+  - page titles are smaller;
+  - the language picker shows only the flag;
+  - the calendar's month row wraps ("Today" was cut off);
+  - the Telegram token field fits the screen;
+  - debtors' phone numbers are formatted.
+- [x] **Platform pages:** the "Remove admin", "Send reset" and "Reset two-factor" text buttons are now icon buttons with tooltips.
+- [x] **Tests:** no API change, and all e2e and unit tests still pass. Browser walk at 375 and 800px on 20 pages: no page scrolls sideways, no actions cell is cut off, cards open their row (an appointment opens the visit panel), and the invoice editor keeps its delete button pinned.
 
 ---
 

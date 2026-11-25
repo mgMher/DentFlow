@@ -11,20 +11,15 @@ import {
     DialogActions,
     DialogContent,
     DialogTitle,
-    Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
+    IconButton,
     TextField,
+    Tooltip,
     Typography,
 } from '@mui/material';
-import { PersonAdd as AddIcon } from '@mui/icons-material';
+import { PersonAdd as AddIcon, PersonRemove as RemoveIcon } from '@mui/icons-material';
 import api from '../../api/axios';
 import { RootState } from '../../store';
-import { ConfirmDialog, LoadingSpinner, PageHeader } from '../../components/ui';
+import { ConfirmDialog, DataColumn, DataTable, LoadingSpinner, PageHeader } from '../../components/ui';
 import { PlatformAdmin } from '../../types';
 import { apiErrorMessage } from '../../utils/apiError';
 import { formatDateTime, getFullName } from '../../utils/formatters';
@@ -65,6 +60,38 @@ const PlatformAdminsPage: React.FC = () => {
             .finally(() => setBusy(false));
     };
 
+    const columns: DataColumn<PlatformAdmin>[] = [
+        {
+            key: 'person',
+            label: t('platform.person'),
+            card: 'title',
+            cellSx: { minWidth: 180 },
+            render: (a) => (
+                <>
+                    <Typography variant="body2" fontWeight={600}>
+                        {getFullName(a.firstName ?? '', a.lastName ?? '') || '—'}
+                        {a._id === me?._id && <Chip size="small" label={t('platform.you')} sx={{ ml: 1 }} />}
+                        {!a.isActive && <Chip size="small" label={t('platform.removedAdmin')} sx={{ ml: 1 }} />}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{a.email}</Typography>
+                </>
+            ),
+        },
+        {
+            key: 'lastSignIn',
+            label: t('platform.usage.lastSignIn'),
+            nowrap: true,
+            render: (a) => (a.lastLogin ? formatDateTime(a.lastLogin, i18n.language) : t('platform.neverSignedIn')),
+        },
+        {
+            key: 'twoFactor',
+            label: t('security.twoFactor'),
+            render: (a) => (
+                <Chip size="small" color={a.twoFactorEnabled ? 'success' : 'default'} label={t(a.twoFactorEnabled ? 'security.on' : 'security.off')} />
+            ),
+        },
+    ];
+
     return (
         <Box>
             <PageHeader title={t('platform.platformAdmins')} subtitle={t('platform.platformAdminsSubtitle')}>
@@ -74,41 +101,21 @@ const PlatformAdminsPage: React.FC = () => {
             {!admins ? (
                 !error && <LoadingSpinner />
             ) : (
-                <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
-                    <Table size="small">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>{t('platform.person')}</TableCell>
-                                <TableCell>{t('platform.usage.lastSignIn')}</TableCell>
-                                <TableCell>{t('security.twoFactor')}</TableCell>
-                                <TableCell />
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {admins.map((a) => (
-                                <TableRow key={a._id}>
-                                    <TableCell sx={{ minWidth: 180 }}>
-                                        <Typography variant="body2" fontWeight={600}>
-                                            {getFullName(a.firstName ?? '', a.lastName ?? '') || '—'}
-                                            {a._id === me?._id && <Chip size="small" label={t('platform.you')} sx={{ ml: 1 }} />}
-                                            {!a.isActive && <Chip size="small" label={t('platform.removedAdmin')} sx={{ ml: 1 }} />}
-                                        </Typography>
-                                        <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{a.email}</Typography>
-                                    </TableCell>
-                                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{a.lastLogin ? formatDateTime(a.lastLogin, i18n.language) : t('platform.neverSignedIn')}</TableCell>
-                                    <TableCell>
-                                        <Chip size="small" color={a.twoFactorEnabled ? 'success' : 'default'} label={t(a.twoFactorEnabled ? 'security.on' : 'security.off')} />
-                                    </TableCell>
-                                    <TableCell align="right">
-                                        {a.isActive && a._id !== me?._id && (
-                                            <Button size="small" color="error" onClick={() => setRemoving(a)}>{t('platform.removeAdmin')}</Button>
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
+                <DataTable<PlatformAdmin>
+                    size="small"
+                    rows={admins}
+                    rowKey={(a) => a._id}
+                    columns={columns}
+                    actions={(a) =>
+                        a.isActive && a._id !== me?._id && (
+                            <Tooltip title={t('platform.removeAdmin')}>
+                                <IconButton size="small" color="error" onClick={() => setRemoving(a)}>
+                                    <RemoveIcon fontSize="small" />
+                                </IconButton>
+                            </Tooltip>
+                        )
+                    }
+                />
             )}
 
             <Dialog open={adding} onClose={() => setAdding(false)} fullWidth maxWidth="xs">

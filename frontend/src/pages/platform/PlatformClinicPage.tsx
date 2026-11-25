@@ -14,20 +14,21 @@ import {
     DialogContent,
     DialogTitle,
     Grid,
+    IconButton,
     Link,
     MenuItem,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
     TextField,
+    Tooltip,
     Typography,
 } from '@mui/material';
-import { ArrowBack as BackIcon, Visibility as ViewIcon } from '@mui/icons-material';
+import {
+    ArrowBack as BackIcon,
+    LockReset as SendResetIcon,
+    PhonelinkErase as ResetTwoFactorIcon,
+    Visibility as ViewIcon,
+} from '@mui/icons-material';
 import api, { startSupportSession, SupportSession } from '../../api/axios';
-import { ConfirmDialog, LoadingSpinner, PageHeader } from '../../components/ui';
+import { ConfirmDialog, DataColumn, DataTable, LoadingSpinner, PageHeader } from '../../components/ui';
 import { PlatformClinicAdmin, PlatformClinicDetail, StaffRole, STAFF_ROLES, SubscriptionStatus } from '../../types';
 import { apiErrorMessage } from '../../utils/apiError';
 import { formatDate, formatDateTime, getFullName } from '../../utils/formatters';
@@ -85,6 +86,36 @@ const PlatformClinicPage: React.FC = () => {
             .catch((err) => toast.error(apiErrorMessage(err)))
             .finally(() => setBusy(false));
     };
+
+    const adminColumns: DataColumn<PlatformClinicAdmin>[] = [
+        {
+            key: 'person',
+            label: t('platform.person'),
+            card: 'title',
+            cellSx: { minWidth: 180 },
+            render: (a) => (
+                <>
+                    <Typography variant="body2" fontWeight={600}>{getFullName(a.firstName ?? '', a.lastName ?? '') || '—'}</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere', fontWeight: 400 }}>{a.email}</Typography>
+                    {!a.isActive && <Chip size="small" label={t('platform.deactivated')} sx={{ ml: 1 }} />}
+                    {a.locked && <Chip size="small" color="warning" label={t('platform.locked')} sx={{ ml: 1 }} />}
+                </>
+            ),
+        },
+        {
+            key: 'lastSignIn',
+            label: t('platform.usage.lastSignIn'),
+            nowrap: true,
+            render: (a) => (a.lastLogin ? formatDateTime(a.lastLogin, i18n.language) : '—'),
+        },
+        {
+            key: 'twoFactor',
+            label: t('security.twoFactor'),
+            render: (a) => (
+                <Chip size="small" color={a.twoFactorEnabled ? 'success' : 'default'} label={t(a.twoFactorEnabled ? 'security.on' : 'security.off')} />
+            ),
+        },
+    ];
 
     if (!clinic) return error ? <Alert severity="error">{error}</Alert> : <LoadingSpinner />;
 
@@ -223,42 +254,45 @@ const PlatformClinicPage: React.FC = () => {
                         <CardContent>
                             <Typography variant="h6" fontWeight={600} sx={{ mb: 1 }}>{t('platform.admins')}</Typography>
                             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{t('platform.adminsHint')}</Typography>
-                            <TableContainer sx={{ overflowX: 'auto' }}>
-                                <Table size="small">
-                                    <TableHead>
-                                        <TableRow>
-                                            <TableCell>{t('platform.person')}</TableCell>
-                                            <TableCell>{t('platform.usage.lastSignIn')}</TableCell>
-                                            <TableCell>{t('security.twoFactor')}</TableCell>
-                                            <TableCell />
-                                        </TableRow>
-                                    </TableHead>
-                                    <TableBody>
-                                        {clinic.admins.map((a) => (
-                                            <TableRow key={a._id}>
-                                                <TableCell sx={{ minWidth: 180 }}>
-                                                    <Typography variant="body2" fontWeight={600}>{getFullName(a.firstName ?? '', a.lastName ?? '') || '—'}</Typography>
-                                                    <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{a.email}</Typography>
-                                                    {!a.isActive && <Chip size="small" label={t('platform.deactivated')} sx={{ ml: 1 }} />}
-                                                    {a.locked && <Chip size="small" color="warning" label={t('platform.locked')} sx={{ ml: 1 }} />}
-                                                </TableCell>
-                                                <TableCell sx={{ whiteSpace: 'nowrap' }}>{a.lastLogin ? formatDateTime(a.lastLogin, i18n.language) : '—'}</TableCell>
-                                                <TableCell>
-                                                    <Chip size="small" color={a.twoFactorEnabled ? 'success' : 'default'} label={t(a.twoFactorEnabled ? 'security.on' : 'security.off')} />
-                                                </TableCell>
-                                                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                                    <Button size="small" disabled={busy || !a.isActive} onClick={() => setConfirm({ admin: a, action: 'reset' })}>{t('platform.sendReset')}</Button>
-                                                    {a.twoFactorEnabled && (
-                                                        <Button size="small" color="warning" disabled={busy} onClick={() => setConfirm({ admin: a, action: 'twoFactor' })}>
-                                                            {t('platform.resetTwoFactor')}
-                                                        </Button>
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </TableContainer>
+                            <DataTable<PlatformClinicAdmin>
+                                paper={false}
+                                size="small"
+                                rows={clinic.admins}
+                                rowKey={(a) => a._id}
+                                columns={adminColumns}
+                                actions={(a) => (
+                                    <>
+                                        <Tooltip title={t('platform.sendReset')}>
+                                            {/* A span so the tooltip still works while the button is disabled. */}
+                                            <span>
+                                                <IconButton
+                                                    size="small"
+                                                    aria-label={t('platform.sendReset')}
+                                                    disabled={busy || !a.isActive}
+                                                    onClick={() => setConfirm({ admin: a, action: 'reset' })}
+                                                >
+                                                    <SendResetIcon fontSize="small" />
+                                                </IconButton>
+                                            </span>
+                                        </Tooltip>
+                                        {a.twoFactorEnabled && (
+                                            <Tooltip title={t('platform.resetTwoFactor')}>
+                                                <span>
+                                                    <IconButton
+                                                        size="small"
+                                                        color="warning"
+                                                        aria-label={t('platform.resetTwoFactor')}
+                                                        disabled={busy}
+                                                        onClick={() => setConfirm({ admin: a, action: 'twoFactor' })}
+                                                    >
+                                                        <ResetTwoFactorIcon fontSize="small" />
+                                                    </IconButton>
+                                                </span>
+                                            </Tooltip>
+                                        )}
+                                    </>
+                                )}
+                            />
                         </CardContent>
                     </Card>
                 </Grid>

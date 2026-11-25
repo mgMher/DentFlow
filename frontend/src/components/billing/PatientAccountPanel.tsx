@@ -166,7 +166,7 @@ const PatientAccountPanel: React.FC<{ patientId: string; onChange?: () => void }
                             </Button>
                             <Collapse in={showStatement}>
                                 <TableContainer sx={{ overflowX: 'auto', mt: 1 }}>
-                                    <Table size="small">
+                                    <Table size="small" sx={{ minWidth: 520 }}>
                                         <TableHead>
                                             <TableRow>
                                                 <TableCell>{t('common.date')}</TableCell>

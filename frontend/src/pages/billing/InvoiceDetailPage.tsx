@@ -47,6 +47,7 @@ import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatte
 import { patientEmail, patientName, patientPhone, staffName } from '../../utils/references';
 import { PAYMENT_METHODS, fitsCurrency, minorDigits, paymentMethodKey } from '../../utils/billing';
 import { toLocalDateString } from '../../utils/dates';
+import { stickyActionsSx } from '../../utils/tableSx';
 import { InvoiceVisit, Payment, PaymentMethod, PaymentVoidType } from '../../types';
 import api from '../../api/axios';
 import { toast } from 'react-toastify';
@@ -371,7 +372,7 @@ const InvoiceDetailPage: React.FC = () => {
 
             <Paper sx={{ mb: 3 }}>
                 <TableContainer sx={{ overflowX: 'auto' }}>
-                    <Table>
+                    <Table sx={{ minWidth: 560 }}>
                         <TableHead>
                             <TableRow>
                                 <TableCell>{t('treatments.description')}</TableCell>
@@ -401,7 +402,7 @@ const InvoiceDetailPage: React.FC = () => {
                                     </TableCell>
                                     <TableCell align="center">{item.quantity}</TableCell>
                                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(item.unitPrice)}</TableCell>
-                                    <TableCell align="right">{item.discount > 0 ? `${item.discount}%` : '—'}</TableCell>
+                                    <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{item.discount > 0 ? `${item.discount}%` : '—'}</TableCell>
                                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(item.total)}</TableCell>
                                 </TableRow>
                             ))}
@@ -443,7 +444,7 @@ const InvoiceDetailPage: React.FC = () => {
                     </Typography>
                 ) : (
                     <TableContainer sx={{ overflowX: 'auto' }}>
-                        <Table size="small">
+                        <Table size="small" sx={{ minWidth: 720 }}>
                             <TableHead>
                                 <TableRow>
                                     <TableCell>{t('common.date')}</TableCell>
@@ -452,7 +453,7 @@ const InvoiceDetailPage: React.FC = () => {
                                     <TableCell>{t('billing.reference')}</TableCell>
                                     <TableCell>{t('fiscal.column')}</TableCell>
                                     <TableCell>{t('billing.receivedBy')}</TableCell>
-                                    {admin && <TableCell sx={{ displayPrint: 'none' }} />}
+                                    {admin && <TableCell sx={{ ...stickyActionsSx, displayPrint: 'none' }} />}
                                 </TableRow>
                             </TableHead>
                             <TableBody>
@@ -499,7 +500,7 @@ const InvoiceDetailPage: React.FC = () => {
                                         </TableCell>
                                         <TableCell>{staffName(payment.receivedBy)}</TableCell>
                                         {admin && (
-                                            <TableCell align="right" sx={{ displayPrint: 'none' }}>
+                                            <TableCell align="right" sx={{ ...stickyActionsSx, displayPrint: 'none' }}>
                                                 {!payment.voidedAt && (
                                                     <Tooltip title={t('billing.refundPayment')}>
                                                         <IconButton

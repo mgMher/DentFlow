@@ -6,12 +6,6 @@ import {
     Typography,
     Grid,
     Button,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
     IconButton,
     Dialog,
     DialogTitle,
@@ -34,10 +28,10 @@ import { RootState } from '../../store';
 import { scheduleActions } from '../../store/schedule';
 import { staffActions } from '../../store/staff';
 import { httpActions } from '../../store/http';
-import { PageHeader, EmptyState, LoadingSpinner, ConfirmDialog } from '../../components/ui';
+import { PageHeader, EmptyState, LoadingSpinner, ConfirmDialog, DataTable, DataColumn } from '../../components/ui';
 import { formatDate, getFullName } from '../../utils/formatters';
 import { staffRefId } from '../../utils/staff';
-import { BLOCKED_TIME_REASONS, BlockedTimeReason, UserProfile } from '../../types';
+import { BLOCKED_TIME_REASONS, BlockedTime, BlockedTimeReason, TreatmentRoom, UserProfile } from '../../types';
 import { usePermission } from '../../hooks';
 
 /** `BlockedTime.dentistId` comes back populated, so resolve it before rendering. */
@@ -168,6 +162,63 @@ const SchedulePage: React.FC = () => {
         setPendingDelete(null);
     };
 
+    // Dentists delete only their own blocks.
+    const canDeleteBlocked = (bt: BlockedTime) =>
+        canBlock &&
+        (!isDentist ||
+            (typeof bt.dentistId === 'object' ? bt.dentistId?._id : bt.dentistId) === currentUser?._id);
+
+    const roomColumns: DataColumn<TreatmentRoom>[] = [
+        { key: 'name', label: t('treatments.name'), card: 'title', render: (room) => room.name },
+        {
+            key: 'status',
+            label: t('common.status'),
+            card: 'status',
+            render: (room) => (
+                <Chip
+                    label={room.isActive ? t('common.active') : t('common.inactive')}
+                    color={room.isActive ? 'success' : 'default'}
+                    size="small"
+                />
+            ),
+        },
+    ];
+
+    const blockedColumns: DataColumn<BlockedTime>[] = [
+        {
+            key: 'dentist',
+            label: t('appointments.dentist'),
+            card: 'title',
+            render: (bt) => blockedDentistName(bt.dentistId),
+        },
+        {
+            key: 'start',
+            label: t('appointments.startTime'),
+            nowrap: true,
+            render: (bt) => formatDate(bt.startTime, 'dd.MM.yyyy HH:mm'),
+        },
+        {
+            key: 'end',
+            label: t('appointments.endTime'),
+            nowrap: true,
+            render: (bt) => formatDate(bt.endTime, 'dd.MM.yyyy HH:mm'),
+        },
+        {
+            key: 'reason',
+            label: t('schedule.reason'),
+            render: (bt) => (
+                <>
+                    {bt.reason ? t(`schedule.${bt.reason}`) : '-'}
+                    {bt.title && (
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                            {bt.title}
+                        </Typography>
+                    )}
+                </>
+            ),
+        },
+    ];
+
     if (loading && rooms.length === 0) {
         return <LoadingSpinner fullPage />;
     }
@@ -203,30 +254,13 @@ const SchedulePage: React.FC = () => {
                             {rooms.length === 0 ? (
                                 <EmptyState title={t('common.noData')} />
                             ) : (
-                                <TableContainer>
-                                    <Table size="small">
-                                        <TableHead>
-                                            <TableRow>
-                                                <TableCell>{t('treatments.name')}</TableCell>
-                                                <TableCell>{t('common.status')}</TableCell>
-                                            </TableRow>
-                                        </TableHead>
-                                        <TableBody>
-                                            {rooms.map((room) => (
-                                                <TableRow key={room._id}>
-                                                    <TableCell>{room.name}</TableCell>
-                                                    <TableCell>
-                                                        <Chip
-                                                            label={room.isActive ? t('common.active') : t('common.inactive')}
-                                                            color={room.isActive ? 'success' : 'default'}
-                                                            size="small"
-                                                        />
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                </TableContainer>
+                                <DataTable<TreatmentRoom>
+                                    rows={rooms}
+                                    rowKey={(room) => room._id}
+                                    columns={roomColumns}
+                                    size="small"
+                                    paper={false}
+                                />
                             )}
                         </CardContent>
                     </Card>
@@ -258,56 +292,28 @@ const SchedulePage: React.FC = () => {
                             {blockedTimes.length === 0 ? (
                                 <EmptyState title={t('schedule.noBlockedTimes')} />
                             ) : (
-                                <TableContainer>
-                                    <Table size="small">
-                                        <TableHead>
-                                            <TableRow>
-                                                <TableCell>{t('appointments.dentist')}</TableCell>
-                                                <TableCell>{t('appointments.startTime')}</TableCell>
-                                                <TableCell>{t('appointments.endTime')}</TableCell>
-                                                <TableCell>{t('schedule.reason')}</TableCell>
-                                                <TableCell align="right">{t('common.actions')}</TableCell>
-                                            </TableRow>
-                                        </TableHead>
-                                        <TableBody>
-                                            {blockedTimes.map((bt) => (
-                                                <TableRow key={bt._id}>
-                                                    <TableCell>{blockedDentistName(bt.dentistId)}</TableCell>
-                                                    <TableCell>{formatDate(bt.startTime, 'dd.MM.yyyy HH:mm')}</TableCell>
-                                                    <TableCell>{formatDate(bt.endTime, 'dd.MM.yyyy HH:mm')}</TableCell>
-                                                    <TableCell>
-                                                        {bt.reason ? t(`schedule.${bt.reason}`) : '-'}
-                                                        {bt.title && (
-                                                            <Typography
-                                                                variant="caption"
-                                                                color="text.secondary"
-                                                                sx={{ display: 'block' }}
-                                                            >
-                                                                {bt.title}
-                                                            </Typography>
-                                                        )}
-                                                    </TableCell>
-                                                    <TableCell align="right">
-                                                        {canBlock &&
-                                                            (!isDentist ||
-                                                                (typeof bt.dentistId === 'object'
-                                                                    ? bt.dentistId?._id
-                                                                    : bt.dentistId) === currentUser?._id) && (
-                                                                <IconButton
-                                                                    size="small"
-                                                                    color="error"
-                                                                    aria-label={t('common.delete')}
-                                                                    onClick={() => setPendingDelete(bt._id)}
-                                                                >
-                                                                    <DeleteIcon fontSize="small" />
-                                                                </IconButton>
-                                                            )}
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                </TableContainer>
+                                <DataTable<BlockedTime>
+                                    rows={blockedTimes}
+                                    rowKey={(bt) => bt._id}
+                                    columns={blockedColumns}
+                                    size="small"
+                                    paper={false}
+                                    actions={
+                                        canBlock
+                                            ? (bt) =>
+                                                  canDeleteBlocked(bt) && (
+                                                      <IconButton
+                                                          size="small"
+                                                          color="error"
+                                                          aria-label={t('common.delete')}
+                                                          onClick={() => setPendingDelete(bt._id)}
+                                                      >
+                                                          <DeleteIcon fontSize="small" />
+                                                      </IconButton>
+                                                  )
+                                            : undefined
+                                    }
+                                />
                             )}
                         </CardContent>
                     </Card>

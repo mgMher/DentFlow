@@ -165,7 +165,7 @@ const CommissionPanel: React.FC = () => {
                               : t('commission.inProgressHint')}
                     </Typography>
                     <TableContainer component={Paper} sx={{ mb: 2, overflowX: 'auto' }}>
-                        <Table size="small">
+                        <Table size="small" sx={{ minWidth: 640 }}>
                             <TableHead>
                                 <TableRow>
                                     <TableCell>{t('appointments.dentist')}</TableCell>
@@ -190,7 +190,7 @@ const CommissionPanel: React.FC = () => {
                                             )}
                                         </TableCell>
                                         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(r.collected)}</TableCell>
-                                        <TableCell align="right">{r.rate}%</TableCell>
+                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{r.rate}%</TableCell>
                                         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(r.commission)}</TableCell>
                                         <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: r.adjustment < 0 ? 'error.main' : undefined }}>
                                             {r.adjustment ? money(r.adjustment) : '—'}
@@ -199,7 +199,7 @@ const CommissionPanel: React.FC = () => {
                                     </TableRow>
                                 ))}
                                 {data.rows.length > 1 && (
-                                    <TableRow sx={{ '& td': { fontWeight: 700 } }}>
+                                    <TableRow sx={{ '& td': { fontWeight: 700, whiteSpace: 'nowrap' } }}>
                                         <TableCell>{t('commission.totals')}</TableCell>
                                         <TableCell align="right">{money(data.totals.collected)}</TableCell>
                                         <TableCell />
@@ -225,7 +225,7 @@ const CommissionPanel: React.FC = () => {
                         <Typography variant="body2" color="text.secondary">{t('commission.noLines')}</Typography>
                     ) : (
                         <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
-                            <Table size="small">
+                            <Table size="small" sx={{ minWidth: 680 }}>
                                 <TableHead>
                                     <TableRow>
                                         {!data.ownOnly && <TableCell>{t('appointments.dentist')}</TableCell>}

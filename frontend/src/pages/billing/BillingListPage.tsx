@@ -1,32 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import {
-    Box,
-    Paper,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    TablePagination,
-    Tabs,
-    Tab,
-    TextField,
-    InputAdornment,
-} from '@mui/material';
+import { Box, Paper, Tabs, Tab, TextField, InputAdornment } from '@mui/material';
 import { Search as SearchIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '../../store';
 import { billingActions, InvoiceStatusFilter } from '../../store/billing';
-import { PageHeader, EmptyState, LoadingSpinner } from '../../components/ui';
+import { PageHeader, EmptyState, LoadingSpinner, DataTable, DataColumn } from '../../components/ui';
 import BillingNav from '../../components/billing/BillingNav';
 import InvoiceStatusChip from '../../components/billing/InvoiceStatusChip';
 import { usePermission } from '../../hooks';
 import { formatDate, formatCurrency } from '../../utils/formatters';
 import { patientName } from '../../utils/references';
 import { DEFAULT_PAGE_SIZE } from '../../utils/constants';
+import { Invoice } from '../../types';
 
 const STATUS_TABS: Array<InvoiceStatusFilter | 'all'> = ['all', 'draft', 'issued', 'partial', 'overdue', 'paid', 'cancelled'];
 
@@ -69,6 +56,58 @@ const BillingListPage: React.FC = () => {
 
     const canCreate = can('manageBilling');
     const filtered = !!search || statusFilter !== 'all';
+
+    const columns: DataColumn<Invoice>[] = [
+        {
+            key: 'number',
+            label: t('billing.invoiceNumber'),
+            card: 'title',
+            nowrap: true,
+            cellSx: { fontWeight: 600 },
+            render: (invoice) => invoice.invoiceNumber,
+        },
+        { key: 'patient', label: t('billing.patient'), card: 'subtitle', render: (invoice) => patientName(invoice.patientId) },
+        {
+            key: 'date',
+            label: t('common.date'),
+            nowrap: true,
+            card: 'hidden',
+            hideBelow: 'md',
+            render: (invoice) => formatDate(invoice.createdAt),
+        },
+        {
+            key: 'dueDate',
+            label: t('billing.dueDate'),
+            nowrap: true,
+            render: (invoice) => (invoice.dueDate ? formatDate(invoice.dueDate) : '—'),
+        },
+        {
+            key: 'total',
+            label: t('billing.totalAmount'),
+            align: 'right',
+            nowrap: true,
+            render: (invoice) => formatCurrency(invoice.totalAmount, invoice.currency),
+        },
+        {
+            key: 'paid',
+            label: t('billing.paidAmount'),
+            align: 'right',
+            nowrap: true,
+            card: 'hidden',
+            hideBelow: 'md',
+            render: (invoice) => formatCurrency(invoice.paidAmount, invoice.currency),
+        },
+        {
+            key: 'balance',
+            label: t('billing.balance'),
+            align: 'right',
+            nowrap: true,
+            cellSx: { fontWeight: 600 },
+            render: (invoice) =>
+                invoice.status === 'cancelled' ? '—' : formatCurrency(invoice.balance, invoice.currency),
+        },
+        { key: 'status', label: t('common.status'), card: 'status', render: (invoice) => <InvoiceStatusChip invoice={invoice} /> },
+    ];
 
     if (loading && invoices.length === 0 && !filtered && page === 0) {
         return <LoadingSpinner fullPage />;
@@ -128,67 +167,23 @@ const BillingListPage: React.FC = () => {
                     onAction={canCreate && !filtered ? () => navigate('/billing/new') : undefined}
                 />
             ) : (
-                <Paper>
-                    <TableContainer sx={{ overflowX: 'auto' }}>
-                        <Table>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>{t('billing.invoiceNumber')}</TableCell>
-                                    <TableCell>{t('billing.patient')}</TableCell>
-                                    <TableCell>{t('common.date')}</TableCell>
-                                    <TableCell>{t('billing.dueDate')}</TableCell>
-                                    <TableCell align="right">{t('billing.totalAmount')}</TableCell>
-                                    <TableCell align="right">{t('billing.paidAmount')}</TableCell>
-                                    <TableCell align="right">{t('billing.balance')}</TableCell>
-                                    <TableCell>{t('common.status')}</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {invoices.map((invoice) => (
-                                    <TableRow
-                                        key={invoice._id}
-                                        hover
-                                        sx={{ cursor: 'pointer' }}
-                                        onClick={() => navigate(`/billing/${invoice._id}`)}
-                                    >
-                                        <TableCell sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{invoice.invoiceNumber}</TableCell>
-                                        <TableCell>{patientName(invoice.patientId)}</TableCell>
-                                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(invoice.createdAt)}</TableCell>
-                                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                            {invoice.dueDate ? formatDate(invoice.dueDate) : '—'}
-                                        </TableCell>
-                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                            {formatCurrency(invoice.totalAmount, invoice.currency)}
-                                        </TableCell>
-                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                            {formatCurrency(invoice.paidAmount, invoice.currency)}
-                                        </TableCell>
-                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
-                                            {invoice.status === 'cancelled' ? '—' : formatCurrency(invoice.balance, invoice.currency)}
-                                        </TableCell>
-                                        <TableCell>
-                                            <InvoiceStatusChip invoice={invoice} />
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-                    <TablePagination
-                        component="div"
-                        count={total}
-                        page={page}
-                        onPageChange={(_, p) => setPage(p)}
-                        rowsPerPage={rowsPerPage}
-                        onRowsPerPageChange={(e) => {
-                            setRowsPerPage(parseInt(e.target.value, 10));
+                <DataTable<Invoice>
+                    rows={invoices}
+                    rowKey={(invoice) => invoice._id}
+                    rowHref={(invoice) => `/billing/${invoice._id}`}
+                    columns={columns}
+                    pagination={{
+                        count: total,
+                        page,
+                        rowsPerPage,
+                        onPageChange: setPage,
+                        onRowsPerPageChange: (n) => {
+                            setRowsPerPage(n);
                             setPage(0);
-                        }}
-                        rowsPerPageOptions={[10, 20, 50]}
-                        labelRowsPerPage={t('common.rowsPerPage')}
-                        labelDisplayedRows={({ from, to, count }) => t('common.displayedRows', { from, to, total: count })}
-                    />
-                </Paper>
+                        },
+                        rowsPerPageOptions: [10, 20, 50],
+                    }}
+                />
             )}
         </Box>
     );

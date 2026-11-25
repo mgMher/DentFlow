@@ -2,13 +2,6 @@ import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import {
     Box,
     TextField,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
-    TablePagination,
     Paper,
     IconButton,
     Tooltip,
@@ -44,6 +37,8 @@ import {
     EmptyState,
     LoadingSpinner,
     StatCard,
+    DataTable,
+    DataColumn,
 } from '../../components/ui';
 import { formatDate, getFullName, getInitials } from '../../utils/formatters';
 import { formatArmenianPhone } from '../../utils/validators';
@@ -120,15 +115,6 @@ const PatientsListPage: React.FC = () => {
         }, 400);
     };
 
-    const handleChangePage = (_event: unknown, newPage: number) => {
-        setPage(newPage);
-    };
-
-    const handleChangeRowsPerPage = (event: React.ChangeEvent<HTMLInputElement>) => {
-        setRowsPerPage(parseInt(event.target.value, 10));
-        setPage(0);
-    };
-
     const openMenu = (event: React.MouseEvent<HTMLElement>, patient: Patient) => {
         event.stopPropagation();
         setMenuAnchor(event.currentTarget);
@@ -165,6 +151,55 @@ const PatientsListPage: React.FC = () => {
         ],
         [t],
     );
+
+    const columns: DataColumn<Patient>[] = [
+        {
+            key: 'name',
+            label: t('patients.fullName'),
+            card: 'title',
+            render: (patient) => (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                    <Avatar
+                        src={patient.photo || undefined}
+                        sx={{ width: 36, height: 36, fontSize: 14, bgcolor: 'primary.main' }}
+                    >
+                        {getInitials(patient.firstName, patient.lastName)}
+                    </Avatar>
+                    <Typography variant="body2" sx={{ fontWeight: 'inherit' }}>
+                        {getFullName(patient.firstName, patient.lastName, patient.patronymic)}
+                    </Typography>
+                </Box>
+            ),
+        },
+        {
+            key: 'phone',
+            label: t('patients.phone'),
+            nowrap: true,
+            render: (p) => (p.phone ? formatArmenianPhone(p.phone) : '-'),
+        },
+        { key: 'email', label: t('patients.email'), hideBelow: 'lg', card: 'hidden', render: (p) => p.email || '-' },
+        {
+            key: 'gender',
+            label: t('patients.gender'),
+            hideBelow: 'md',
+            card: 'hidden',
+            render: (p) => (p.gender ? t(`patients.${p.gender}`) : '-'),
+        },
+        {
+            key: 'lastVisit',
+            label: t('patients.lastVisit'),
+            nowrap: true,
+            render: (p) => (p.lastVisit ? formatDate(p.lastVisit) : '-'),
+        },
+        {
+            key: 'status',
+            label: t('common.status'),
+            card: 'status',
+            render: (p) => (
+                <StatusChip status={p.status || (p.isActive ? 'active' : 'inactive')} translationPrefix="patients" />
+            ),
+        },
+    ];
 
     // Full-page spinner only before the first response. Showing it whenever the
     // list was empty unmounted the search box mid-typing and lost its focus.
@@ -262,127 +297,45 @@ const PatientsListPage: React.FC = () => {
                     />
                 )
             ) : (
-                <Paper>
-                    <TableContainer sx={{ overflowX: 'auto' }}>
-                        <Table>
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>{t('patients.fullName')}</TableCell>
-                                    <TableCell>{t('patients.phone')}</TableCell>
-                                    <TableCell>{t('patients.email')}</TableCell>
-                                    <TableCell>{t('patients.gender')}</TableCell>
-                                    <TableCell>{t('patients.lastVisit')}</TableCell>
-                                    <TableCell>{t('common.status')}</TableCell>
-                                    <TableCell align="right">{t('common.actions')}</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {patients.map((patient) => (
-                                    <TableRow
-                                        key={patient._id}
-                                        hover
-                                        sx={{ cursor: 'pointer' }}
-                                        onClick={() => navigate(`/patients/${patient._id}`)}
-                                    >
-                                        <TableCell>
-                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                                                <Avatar
-                                                    src={patient.photo || undefined}
-                                                    sx={{
-                                                        width: 36,
-                                                        height: 36,
-                                                        fontSize: 14,
-                                                        bgcolor: 'primary.main',
-                                                    }}
-                                                >
-                                                    {getInitials(patient.firstName, patient.lastName)}
-                                                </Avatar>
-                                                <Typography variant="body2">
-                                                    {getFullName(
-                                                        patient.firstName,
-                                                        patient.lastName,
-                                                        patient.patronymic,
-                                                    )}
-                                                </Typography>
-                                            </Box>
-                                        </TableCell>
-                                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                            {patient.phone ? formatArmenianPhone(patient.phone) : '-'}
-                                        </TableCell>
-                                        <TableCell>{patient.email || '-'}</TableCell>
-                                        <TableCell>
-                                            {patient.gender ? t(`patients.${patient.gender}`) : '-'}
-                                        </TableCell>
-                                        <TableCell>
-                                            {patient.lastVisit ? formatDate(patient.lastVisit) : '-'}
-                                        </TableCell>
-                                        <TableCell>
-                                            <StatusChip
-                                                status={
-                                                    patient.status ||
-                                                    (patient.isActive ? 'active' : 'inactive')
-                                                }
-                                                translationPrefix="patients"
-                                            />
-                                        </TableCell>
-                                        <TableCell align="right">
-                                            <Box
-                                                sx={{ display: 'flex', justifyContent: 'flex-end' }}
-                                                onClick={(e) => e.stopPropagation()}
-                                            >
-                                                <Tooltip title={t('common.view')}>
-                                                    <IconButton
-                                                        size="small"
-                                                        onClick={() =>
-                                                            navigate(`/patients/${patient._id}`)
-                                                        }
-                                                    >
-                                                        <ViewIcon fontSize="small" />
-                                                    </IconButton>
-                                                </Tooltip>
-                                                {canEdit && (
-                                                    <Tooltip title={t('common.edit')}>
-                                                        <IconButton
-                                                            size="small"
-                                                            onClick={() =>
-                                                                navigate(`/patients/${patient._id}/edit`)
-                                                            }
-                                                        >
-                                                            <EditIcon fontSize="small" />
-                                                        </IconButton>
-                                                    </Tooltip>
-                                                )}
-                                                {canChangeStatus && (
-                                                    <Tooltip title={t('patients.changeStatus')}>
-                                                        <IconButton
-                                                            size="small"
-                                                            onClick={(e) => openMenu(e, patient)}
-                                                        >
-                                                            <MoreIcon fontSize="small" />
-                                                        </IconButton>
-                                                    </Tooltip>
-                                                )}
-                                            </Box>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-                    <TablePagination
-                        component="div"
-                        count={total}
-                        page={page}
-                        onPageChange={handleChangePage}
-                        rowsPerPage={rowsPerPage}
-                        onRowsPerPageChange={handleChangeRowsPerPage}
-                        rowsPerPageOptions={[10, 20, 50, 100]}
-                        labelRowsPerPage={t('common.rowsPerPage')}
-                        labelDisplayedRows={({ from, to, count }) =>
-                            t('common.displayedRows', { from, to, total: count })
-                        }
-                    />
-                </Paper>
+                <DataTable<Patient>
+                    rows={patients}
+                    rowKey={(p) => p._id}
+                    rowHref={(p) => `/patients/${p._id}`}
+                    columns={columns}
+                    actions={(patient) => (
+                        <>
+                            <Tooltip title={t('common.view')}>
+                                <IconButton size="small" onClick={() => navigate(`/patients/${patient._id}`)}>
+                                    <ViewIcon fontSize="small" />
+                                </IconButton>
+                            </Tooltip>
+                            {canEdit && (
+                                <Tooltip title={t('common.edit')}>
+                                    <IconButton size="small" onClick={() => navigate(`/patients/${patient._id}/edit`)}>
+                                        <EditIcon fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
+                            )}
+                            {canChangeStatus && (
+                                <Tooltip title={t('patients.changeStatus')}>
+                                    <IconButton size="small" onClick={(e) => openMenu(e, patient)}>
+                                        <MoreIcon fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
+                            )}
+                        </>
+                    )}
+                    pagination={{
+                        count: total,
+                        page,
+                        rowsPerPage,
+                        onPageChange: setPage,
+                        onRowsPerPageChange: (n) => {
+                            setRowsPerPage(n);
+                            setPage(0);
+                        },
+                    }}
+                />
             )}
 
             <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={closeMenu}>

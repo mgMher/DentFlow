@@ -14,6 +14,7 @@ import {
     Table,
     TableBody,
     TableCell,
+    TableContainer,
     TableHead,
     TableRow,
     TextField,
@@ -191,48 +192,51 @@ const TakePaymentDialog: React.FC<TakePaymentDialogProps> = ({ open, patientId, 
                         <Typography variant="subtitle2" gutterBottom>
                             {t('account.spreadOver')}
                         </Typography>
-                        <Table size="small">
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>{t('billing.invoiceNumber')}</TableCell>
-                                    <TableCell align="right">{t('billing.balance')}</TableCell>
-                                    <TableCell align="right" sx={{ width: 150 }}>{t('account.pay')}</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {rows.map(({ invoice, raw, ok }) => (
-                                    <TableRow key={invoice._id}>
-                                        <TableCell>
-                                            {invoice.invoiceNumber}
-                                            {familyNames && invoice.patientId && (
-                                                <Typography variant="body2" fontWeight={600} component="div">
-                                                    {familyNames[invoice.patientId]}
-                                                </Typography>
-                                            )}
-                                            {invoice.issuedAt && (
-                                                <Typography variant="caption" color="text.secondary" component="div">
-                                                    {formatDate(invoice.issuedAt, 'dd.MM.yyyy', i18n.language)}
-                                                </Typography>
-                                            )}
-                                        </TableCell>
-                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(invoice.balance)}</TableCell>
-                                        <TableCell align="right">
-                                            <TextField
-                                                size="small"
-                                                type="number"
-                                                value={raw}
-                                                error={!ok}
-                                                onChange={(e) => {
-                                                    setEdited(true);
-                                                    setParts((p) => ({ ...p, [invoice._id]: e.target.value }));
-                                                }}
-                                                inputProps={{ min: 0, max: invoice.balance, step: digits ? 0.01 : 1, 'aria-label': invoice.invoiceNumber }}
-                                            />
-                                        </TableCell>
+                        <TableContainer sx={{ overflowX: 'auto' }}>
+                            <Table size="small" sx={{ minWidth: 320 }}>
+                                <TableHead>
+                                    <TableRow>
+                                        <TableCell>{t('billing.invoiceNumber')}</TableCell>
+                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{t('billing.balance')}</TableCell>
+                                        <TableCell align="right" sx={{ width: 150 }}>{t('account.pay')}</TableCell>
                                     </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
+                                </TableHead>
+                                <TableBody>
+                                    {rows.map(({ invoice, raw, ok }) => (
+                                        <TableRow key={invoice._id}>
+                                            <TableCell>
+                                                {invoice.invoiceNumber}
+                                                {familyNames && invoice.patientId && (
+                                                    <Typography variant="body2" fontWeight={600} component="div">
+                                                        {familyNames[invoice.patientId]}
+                                                    </Typography>
+                                                )}
+                                                {invoice.issuedAt && (
+                                                    <Typography variant="caption" color="text.secondary" component="div">
+                                                        {formatDate(invoice.issuedAt, 'dd.MM.yyyy', i18n.language)}
+                                                    </Typography>
+                                                )}
+                                            </TableCell>
+                                            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(invoice.balance)}</TableCell>
+                                            <TableCell align="right">
+                                                <TextField
+                                                    size="small"
+                                                    type="number"
+                                                    sx={{ width: '100%', minWidth: 96 }}
+                                                    value={raw}
+                                                    error={!ok}
+                                                    onChange={(e) => {
+                                                        setEdited(true);
+                                                        setParts((p) => ({ ...p, [invoice._id]: e.target.value }));
+                                                    }}
+                                                    inputProps={{ min: 0, max: invoice.balance, step: digits ? 0.01 : 1, 'aria-label': invoice.invoiceNumber }}
+                                                />
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </TableContainer>
                     </Box>
                 ) : (
                     <Alert severity="info" sx={{ mt: 2 }}>{t('account.noOpenInvoices')}</Alert>

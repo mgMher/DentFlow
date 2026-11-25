@@ -11,15 +11,7 @@ import {
     FormControlLabel,
     IconButton,
     Link,
-    Paper,
     Switch,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TablePagination,
-    TableRow,
     TextField,
     ToggleButton,
     ToggleButtonGroup,
@@ -34,7 +26,7 @@ import {
 } from '@mui/icons-material';
 import { RootState } from '../../store';
 import { dentalRecordsActions } from '../../store/dental-records';
-import { ConfirmDialog, EmptyState, LoadingSpinner, StatusChip } from '../../components/ui';
+import { ConfirmDialog, DataColumn, DataTable, EmptyState, LoadingSpinner, StatusChip } from '../../components/ui';
 import TreatmentEntryForm from '../../components/dental/TreatmentEntryForm';
 import { useHttpState, usePermission } from '../../hooks';
 import { TreatmentEntry, TreatmentEntryStatus } from '../../types';
@@ -88,6 +80,123 @@ const PatientTreatmentsTab: React.FC<{ patientId: string }> = ({ patientId }) =>
     const rows = entries.query?.patientId === patientId ? entries.list : [];
     const reasonValid = voidReason.trim().length >= 3;
 
+    const columns: DataColumn<TreatmentEntry>[] = [
+        { key: 'date', label: t('common.date'), card: 'subtitle', nowrap: true, render: (entry) => formatDate(entry.date) },
+        {
+            key: 'teeth',
+            label: t('dental.teeth'),
+            nowrap: true,
+            render: (entry) => teethLabel(entry.teeth) || t('dental.wholeMouth'),
+        },
+        {
+            key: 'treatment',
+            label: t('dental.treatmentName'),
+            card: 'title',
+            cellSx: { overflowWrap: 'anywhere', minWidth: 160 },
+            render: (entry) => {
+                const state = entryState(entry);
+                return (
+                    <>
+                        <Typography
+                            variant="body2"
+                            fontWeight={600}
+                            sx={state === 'voided' ? { textDecoration: 'line-through' } : undefined}
+                        >
+                            {entry.treatmentName}
+                        </Typography>
+                        {entry.resultStatus && entry.teeth.length > 0 && (
+                            <Typography variant="caption" color="text.secondary" component="div">
+                                → {t(toothStatusKey(entry.resultStatus))}
+                            </Typography>
+                        )}
+                        {entry.notes && (
+                            <Typography variant="caption" color="text.secondary" component="div">
+                                {entry.notes}
+                            </Typography>
+                        )}
+                        {entry.planId && typeof entry.planId === 'object' && (
+                            <Link
+                                component={RouterLink}
+                                to={`/patients/${patientId}/plans/${entry.planId._id}`}
+                                variant="caption"
+                                sx={{ display: 'block' }}
+                            >
+                                {t('plans.fromPlan', { title: entry.planId.title })}
+                            </Link>
+                        )}
+                        {state === 'voided' && (
+                            <Typography variant="caption" color="error" component="div">
+                                {t('dental.voidedBy', {
+                                    name: staffName(entry.voidedBy),
+                                    date: formatDate(entry.voidedAt!),
+                                })}
+                                {entry.voidReason && `: ${entry.voidReason}`}
+                            </Typography>
+                        )}
+                    </>
+                );
+            },
+        },
+        { key: 'dentist', label: t('appointments.dentist'), render: (entry) => staffName(entry.dentistId) },
+        {
+            key: 'cost',
+            label: t('dental.cost'),
+            align: 'right',
+            nowrap: true,
+            render: (entry) => (entry.cost != null ? formatCurrency(entry.cost, entry.currency) : '—'),
+        },
+        {
+            key: 'status',
+            label: t('common.status'),
+            card: 'status',
+            render: (entry) => {
+                const state = entryState(entry);
+                return <StatusChip status={state} label={t(`dental.${state}`)} />;
+            },
+        },
+    ];
+
+    const entryActions = (entry: TreatmentEntry) => {
+        const state = entryState(entry);
+        if (state === 'voided') return null;
+        return (
+            <>
+                {state === 'planned' && (
+                    <Tooltip title={t('dental.markDone')}>
+                        <span>
+                            <IconButton
+                                size="small"
+                                color="primary"
+                                disabled={complete.loading}
+                                aria-label={t('dental.markDone')}
+                                onClick={() =>
+                                    dispatch(
+                                        dentalRecordsActions.completeEntry({
+                                            patientId,
+                                            entryId: entry._id,
+                                        }),
+                                    )
+                                }
+                            >
+                                <DoneIcon fontSize="small" />
+                            </IconButton>
+                        </span>
+                    </Tooltip>
+                )}
+                <Tooltip title={t('dental.voidEntry')}>
+                    <IconButton
+                        size="small"
+                        color="error"
+                        aria-label={t('dental.voidEntry')}
+                        onClick={() => setVoidTarget(entry)}
+                    >
+                        <VoidIcon fontSize="small" />
+                    </IconButton>
+                </Tooltip>
+            </>
+        );
+    };
+
     return (
         <Box>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', mb: 2 }}>
@@ -130,127 +239,19 @@ const PatientTreatmentsTab: React.FC<{ patientId: string }> = ({ patientId }) =>
             ) : !rows.length ? (
                 <EmptyState title={t('dental.noTreatments')} />
             ) : (
-                <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
-                    <Table size="small">
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>{t('common.date')}</TableCell>
-                                <TableCell>{t('dental.teeth')}</TableCell>
-                                <TableCell>{t('dental.treatmentName')}</TableCell>
-                                <TableCell>{t('appointments.dentist')}</TableCell>
-                                <TableCell align="right">{t('dental.cost')}</TableCell>
-                                <TableCell>{t('common.status')}</TableCell>
-                                {canEdit && <TableCell align="right">{t('common.actions')}</TableCell>}
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {rows.map((entry) => {
-                                const state = entryState(entry);
-                                return (
-                                    <TableRow key={entry._id} sx={state === 'voided' ? { opacity: 0.6 } : undefined}>
-                                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(entry.date)}</TableCell>
-                                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                            {teethLabel(entry.teeth) || t('dental.wholeMouth')}
-                                        </TableCell>
-                                        <TableCell sx={{ overflowWrap: 'anywhere', minWidth: 160 }}>
-                                            <Typography
-                                                variant="body2"
-                                                fontWeight={600}
-                                                sx={state === 'voided' ? { textDecoration: 'line-through' } : undefined}
-                                            >
-                                                {entry.treatmentName}
-                                            </Typography>
-                                            {entry.resultStatus && entry.teeth.length > 0 && (
-                                                <Typography variant="caption" color="text.secondary" component="div">
-                                                    → {t(toothStatusKey(entry.resultStatus))}
-                                                </Typography>
-                                            )}
-                                            {entry.notes && (
-                                                <Typography variant="caption" color="text.secondary" component="div">
-                                                    {entry.notes}
-                                                </Typography>
-                                            )}
-                                            {entry.planId && typeof entry.planId === 'object' && (
-                                                <Link
-                                                    component={RouterLink}
-                                                    to={`/patients/${patientId}/plans/${entry.planId._id}`}
-                                                    variant="caption"
-                                                    sx={{ display: 'block' }}
-                                                >
-                                                    {t('plans.fromPlan', { title: entry.planId.title })}
-                                                </Link>
-                                            )}
-                                            {state === 'voided' && (
-                                                <Typography variant="caption" color="error" component="div">
-                                                    {t('dental.voidedBy', {
-                                                        name: staffName(entry.voidedBy),
-                                                        date: formatDate(entry.voidedAt!),
-                                                    })}
-                                                    {entry.voidReason && `: ${entry.voidReason}`}
-                                                </Typography>
-                                            )}
-                                        </TableCell>
-                                        <TableCell>{staffName(entry.dentistId)}</TableCell>
-                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                            {entry.cost != null ? formatCurrency(entry.cost, entry.currency) : '—'}
-                                        </TableCell>
-                                        <TableCell>
-                                            <StatusChip status={state} label={t(`dental.${state}`)} />
-                                        </TableCell>
-                                        {canEdit && (
-                                            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                                {state === 'planned' && (
-                                                    <Tooltip title={t('dental.markDone')}>
-                                                        <span>
-                                                            <IconButton
-                                                                size="small"
-                                                                color="primary"
-                                                                disabled={complete.loading}
-                                                                aria-label={t('dental.markDone')}
-                                                                onClick={() =>
-                                                                    dispatch(
-                                                                        dentalRecordsActions.completeEntry({
-                                                                            patientId,
-                                                                            entryId: entry._id,
-                                                                        }),
-                                                                    )
-                                                                }
-                                                            >
-                                                                <DoneIcon fontSize="small" />
-                                                            </IconButton>
-                                                        </span>
-                                                    </Tooltip>
-                                                )}
-                                                {state !== 'voided' && (
-                                                    <Tooltip title={t('dental.voidEntry')}>
-                                                        <IconButton
-                                                            size="small"
-                                                            color="error"
-                                                            aria-label={t('dental.voidEntry')}
-                                                            onClick={() => setVoidTarget(entry)}
-                                                        >
-                                                            <VoidIcon fontSize="small" />
-                                                        </IconButton>
-                                                    </Tooltip>
-                                                )}
-                                            </TableCell>
-                                        )}
-                                    </TableRow>
-                                );
-                            })}
-                        </TableBody>
-                    </Table>
-                    {entries.total > PAGE_SIZE && (
-                        <TablePagination
-                            component="div"
-                            count={entries.total}
-                            page={page}
-                            onPageChange={(_, p) => setPage(p)}
-                            rowsPerPage={PAGE_SIZE}
-                            rowsPerPageOptions={[PAGE_SIZE]}
-                        />
-                    )}
-                </TableContainer>
+                <DataTable<TreatmentEntry>
+                    rows={rows}
+                    rowKey={(entry) => entry._id}
+                    columns={columns}
+                    size="small"
+                    actions={canEdit ? entryActions : undefined}
+                    rowSx={(entry) => (entryState(entry) === 'voided' ? { opacity: 0.6 } : undefined)}
+                    pagination={
+                        entries.total > PAGE_SIZE
+                            ? { count: entries.total, page, rowsPerPage: PAGE_SIZE, onPageChange: setPage }
+                            : undefined
+                    }
+                />
             )}
 
             <Dialog open={adding} onClose={() => setAdding(false)} maxWidth="sm" fullWidth>

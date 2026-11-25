@@ -67,6 +67,7 @@ import { staffRefId } from '../../utils/staff';
 import { teethLabel, toothStatusKey } from '../../utils/dental';
 import { toLocalDateString } from '../../utils/dates';
 import { byStage, isDeclinedItem, isExpired, isOpenItem, planLink } from '../../utils/plans';
+import { stickyActionsSx } from '../../utils/tableSx';
 import { addDays, format, parseISO } from 'date-fns';
 
 type Reason = { kind: 'decline' | 'cancel' } | null;
@@ -352,7 +353,7 @@ const TreatmentPlanPage: React.FC = () => {
                 </Paper>
             ) : (
                 <TableContainer component={Paper} sx={{ mb: 3, overflowX: 'auto', '@media print': { boxShadow: 'none' } }}>
-                    <Table size="small">
+                    <Table size="small" sx={{ minWidth: 720 }}>
                         <TableHead>
                             <TableRow>
                                 <TableCell>{t('dental.teeth')}</TableCell>
@@ -361,7 +362,7 @@ const TreatmentPlanPage: React.FC = () => {
                                 <TableCell align="right">{t('billing.discount')}</TableCell>
                                 <TableCell align="right">{t('billing.totalAmount')}</TableCell>
                                 <TableCell sx={{ displayPrint: 'none' }}>{t('common.status')}</TableCell>
-                                <TableCell sx={{ displayPrint: 'none' }} />
+                                <TableCell sx={{ ...stickyActionsSx, displayPrint: 'none' }} />
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -372,7 +373,7 @@ const TreatmentPlanPage: React.FC = () => {
                                             <TableCell colSpan={4}>
                                                 <Typography variant="subtitle2">{t('plans.stageN', { n: stage })}</Typography>
                                             </TableCell>
-                                            <TableCell align="right">
+                                            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                                                 <Typography variant="subtitle2">{money(total)}</Typography>
                                             </TableCell>
                                             <TableCell colSpan={2} sx={{ displayPrint: 'none' }} />
@@ -422,7 +423,7 @@ const TreatmentPlanPage: React.FC = () => {
                                                         <Typography variant="caption" color="text.secondary" component="div">{invoice}</Typography>
                                                     )}
                                                 </TableCell>
-                                                <TableCell align="right" sx={{ displayPrint: 'none', whiteSpace: 'nowrap' }}>
+                                                <TableCell align="right" sx={{ ...stickyActionsSx, displayPrint: 'none' }}>
                                                     {isDraft && editor && isOpenItem(item) && (
                                                         <>
                                                             <Tooltip title={t('common.edit')}>

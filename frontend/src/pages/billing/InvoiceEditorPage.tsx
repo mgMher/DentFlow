@@ -39,6 +39,7 @@ import { staffName } from '../../utils/references';
 import UnbilledWorkPicker, { entryPrice } from '../../components/billing/UnbilledWorkPicker';
 import { teethLabel } from '../../utils/dental';
 import { fitsCurrency, lineTotal, minorDigits } from '../../utils/billing';
+import { stickyActionsSx } from '../../utils/tableSx';
 import { Currency, Treatment, TreatmentEntry } from '../../types';
 
 interface Line {
@@ -347,7 +348,7 @@ const InvoiceEditorPage: React.FC = () => {
                                 <TableCell align="right" sx={{ width: 140 }}>{t('billing.unitPrice')}</TableCell>
                                 <TableCell align="right" sx={{ width: 100 }}>{t('billing.discountPercent')}</TableCell>
                                 <TableCell align="right" sx={{ width: 130 }}>{t('billing.lineTotal')}</TableCell>
-                                <TableCell sx={{ width: 48 }} />
+                                <TableCell sx={stickyActionsSx} />
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -443,7 +444,7 @@ const InvoiceEditorPage: React.FC = () => {
                                         <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
                                             {formatCurrency(total.total, currency)}
                                         </TableCell>
-                                        <TableCell>
+                                        <TableCell sx={stickyActionsSx}>
                                             <IconButton
                                                 size="small"
                                                 color="error"

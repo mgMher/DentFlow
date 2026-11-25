@@ -11,24 +11,22 @@ import {
     MenuItem,
     Paper,
     Switch,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
     TextField,
     Typography,
 } from '@mui/material';
 import api from '../../api/axios';
-import { EmptyState, LoadingSpinner, PageHeader } from '../../components/ui';
+import { DataColumn, DataTable, EmptyState, LoadingSpinner, PageHeader } from '../../components/ui';
 import BillingNav from '../../components/billing/BillingNav';
-import { DebtAgeBucket, DebtorsReport, UnbilledWorkReport } from '../../types';
+import { DebtAgeBucket, Debtor, DebtorsReport, UnbilledWorkReport } from '../../types';
 import { apiErrorMessage } from '../../utils/apiError';
+import { formatArmenianPhone } from '../../utils/validators';
 import { formatCurrency, formatDate, getFullName } from '../../utils/formatters';
 
 const BUCKETS: DebtAgeBucket[] = ['0_30', '31_60', '61_90', '90_plus'];
 const BUCKET_COLORS: Record<DebtAgeBucket, string> = { '0_30': '#3182CE', '31_60': '#ED8936', '61_90': '#DD6B20', '90_plus': '#E53E3E' };
+type UnbilledRow = UnbilledWorkReport['patients'][number];
+// One line in the table; on a phone card the value may wrap instead of overflowing.
+const NOWRAP_CELL = { whiteSpace: 'nowrap' } as const;
 
 /** Who owes money (F5): open invoices minus credit, by age of debt. */
 const DebtorsPage: React.FC = () => {
@@ -64,6 +62,103 @@ const DebtorsPage: React.FC = () => {
     }, [overdueOnly, minAmount, sort]);
 
     const money = (n: number) => formatCurrency(n, report?.currency);
+    const unbilledHref = (u: UnbilledRow) => `/billing/new?patientId=${u.patient._id}`;
+
+    const unbilledColumns: DataColumn<UnbilledRow>[] = [
+        {
+            key: 'patient',
+            label: t('cash.patient'),
+            card: 'title',
+            width: '100%',
+            render: (u) => (
+                <>
+                    <Typography variant="body2" fontWeight={600}>
+                        {getFullName(u.patient.firstName, u.patient.lastName, u.patient.patronymic)}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                        {t('debtors.unbilledItems', { count: u.count })} ·{' '}
+                        {t('debtors.since', { date: formatDate(u.oldestDate, 'dd.MM.yyyy', i18n.language) })}
+                    </Typography>
+                </>
+            ),
+        },
+        {
+            key: 'amount',
+            label: t('billing.amount'),
+            align: 'right',
+            nowrap: true,
+            cellSx: { fontWeight: 600 },
+            render: (u) => formatCurrency(u.amount, unbilled?.currency),
+        },
+    ];
+
+    const debtorColumns: DataColumn<Debtor>[] = [
+        {
+            key: 'patient',
+            label: t('cash.patient'),
+            card: 'title',
+            render: (d) => (
+                <>
+                    <Typography variant="body2" fontWeight={600}>
+                        {getFullName(d.patient.firstName, d.patient.lastName, d.patient.patronymic)}
+                    </Typography>
+                    {d.patient.status !== 'active' && (
+                        <Typography variant="caption" color="text.secondary">{t(`patients.${d.patient.status}`)}</Typography>
+                    )}
+                </>
+            ),
+        },
+        { key: 'phone', label: t('patients.phone'), nowrap: true, render: (d) => (d.patient.phone ? formatArmenianPhone(d.patient.phone) : '-') },
+        {
+            key: 'owes',
+            label: t('debtors.owes'),
+            align: 'right',
+            cellSx: NOWRAP_CELL,
+            render: (d) => (
+                <>
+                    <Typography variant="body2" fontWeight={700} sx={{ whiteSpace: 'nowrap' }}>{money(d.net)}</Typography>
+                    {d.credit > 0 && (
+                        <Typography variant="caption" color="text.secondary">{t('debtors.ofWhichCredit', { owed: money(d.owed), credit: money(d.credit) })}</Typography>
+                    )}
+                </>
+            ),
+        },
+        { key: 'invoices', label: t('billing.invoices'), align: 'right', card: 'hidden', hideBelow: 'md', render: (d) => d.invoices },
+        {
+            key: 'unbilled',
+            label: t('debtors.unbilledColumn'),
+            align: 'right',
+            nowrap: true,
+            card: 'hidden',
+            hideBelow: 'lg',
+            render: (d) => (
+                <Box component="span" sx={{ color: d.unbilled ? 'warning.main' : 'text.secondary' }}>
+                    {d.unbilled ? money(d.unbilled) : '—'}
+                </Box>
+            ),
+        },
+        {
+            key: 'oldest',
+            label: t('debtors.oldest'),
+            cellSx: NOWRAP_CELL,
+            render: (d) => (
+                <>
+                    <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
+                        {formatDate(d.oldestDate, 'dd.MM.yyyy', i18n.language)} · {t('debtors.days', { count: d.daysOld })}
+                    </Box>
+                    {d.overdue && <Chip size="small" color="error" variant="outlined" label={t('billing.overdue')} sx={{ ml: 1 }} />}
+                </>
+            ),
+        },
+        {
+            key: 'lastPayment',
+            label: t('debtors.lastPayment'),
+            nowrap: true,
+            card: 'hidden',
+            hideBelow: 'md',
+            render: (d) => (d.lastPayment ? formatDate(d.lastPayment, 'dd.MM.yyyy', i18n.language) : '—'),
+        },
+    ];
 
     return (
         <Box>
@@ -124,90 +219,35 @@ const DebtorsPage: React.FC = () => {
                                     </Box>
                                 </Typography>
                             </Box>
-                            <TableContainer sx={{ overflowX: 'auto' }}>
-                                <Table size="small">
-                                    <TableBody>
-                                        {unbilled.patients.slice(0, 20).map((u) => (
-                                            <TableRow key={u.patient._id} hover>
-                                                <TableCell sx={{ width: '100%' }}>
-                                                    <Typography variant="body2" fontWeight={600}>
-                                                        {getFullName(u.patient.firstName, u.patient.lastName, u.patient.patronymic)}
-                                                    </Typography>
-                                                    <Typography variant="caption" color="text.secondary">
-                                                        {t('debtors.unbilledItems', { count: u.count })} ·{' '}
-                                                        {t('debtors.since', { date: formatDate(u.oldestDate, 'dd.MM.yyyy', i18n.language) })}
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
-                                                    {formatCurrency(u.amount, unbilled.currency)}
-                                                </TableCell>
-                                                <TableCell align="right" sx={{ width: 1 }}>
-                                                    <Button
-                                                        size="small"
-                                                        sx={{ whiteSpace: 'nowrap' }}
-                                                        onClick={() => navigate(`/billing/new?patientId=${u.patient._id}`)}
-                                                    >
-                                                        {t('billing.createInvoice')}
-                                                    </Button>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </TableContainer>
+                            {/* Phones: the cards need a margin inside this card. */}
+                            <Box sx={{ px: { xs: 2, sm: 0 }, pb: { xs: 2, sm: 0 } }}>
+                                <DataTable<UnbilledRow>
+                                    paper={false}
+                                    size="small"
+                                    rows={unbilled.patients.slice(0, 20)}
+                                    rowKey={(u) => u.patient._id}
+                                    rowHref={unbilledHref}
+                                    columns={unbilledColumns}
+                                    actions={(u) => (
+                                        <Button size="small" sx={{ whiteSpace: 'nowrap' }} onClick={() => navigate(unbilledHref(u))}>
+                                            {t('billing.createInvoice')}
+                                        </Button>
+                                    )}
+                                />
+                            </Box>
                         </Paper>
                     )}
 
                     {!report.debtors.length ? (
                         <EmptyState title={t('debtors.none')} />
                     ) : (
-                        <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
-                            <Table size="small">
-                                <TableHead>
-                                    <TableRow>
-                                        <TableCell>{t('cash.patient')}</TableCell>
-                                        <TableCell>{t('patients.phone')}</TableCell>
-                                        <TableCell align="right">{t('debtors.owes')}</TableCell>
-                                        <TableCell align="right">{t('billing.invoices')}</TableCell>
-                                        <TableCell align="right">{t('debtors.unbilledColumn')}</TableCell>
-                                        <TableCell>{t('debtors.oldest')}</TableCell>
-                                        <TableCell>{t('debtors.lastPayment')}</TableCell>
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {report.debtors.map((d) => (
-                                        <TableRow key={d.patient._id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/patients/${d.patient._id}?tab=billing`)}>
-                                            <TableCell>
-                                                <Typography variant="body2" fontWeight={600}>
-                                                    {getFullName(d.patient.firstName, d.patient.lastName, d.patient.patronymic)}
-                                                </Typography>
-                                                {d.patient.status !== 'active' && (
-                                                    <Typography variant="caption" color="text.secondary">{t(`patients.${d.patient.status}`)}</Typography>
-                                                )}
-                                            </TableCell>
-                                            <TableCell sx={{ whiteSpace: 'nowrap' }}>{d.patient.phone}</TableCell>
-                                            <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                                <Typography variant="body2" fontWeight={700}>{money(d.net)}</Typography>
-                                                {d.credit > 0 && (
-                                                    <Typography variant="caption" color="text.secondary">{t('debtors.ofWhichCredit', { owed: money(d.owed), credit: money(d.credit) })}</Typography>
-                                                )}
-                                            </TableCell>
-                                            <TableCell align="right">{d.invoices}</TableCell>
-                                            <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: d.unbilled ? 'warning.main' : 'text.secondary' }}>
-                                                {d.unbilled ? money(d.unbilled) : '—'}
-                                            </TableCell>
-                                            <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                                {formatDate(d.oldestDate, 'dd.MM.yyyy', i18n.language)} · {t('debtors.days', { count: d.daysOld })}
-                                                {d.overdue && <Chip size="small" color="error" variant="outlined" label={t('billing.overdue')} sx={{ ml: 1 }} />}
-                                            </TableCell>
-                                            <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                                {d.lastPayment ? formatDate(d.lastPayment, 'dd.MM.yyyy', i18n.language) : '—'}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </TableContainer>
+                        <DataTable<Debtor>
+                            size="small"
+                            rows={report.debtors}
+                            rowKey={(d) => d.patient._id}
+                            rowHref={(d) => `/patients/${d.patient._id}?tab=billing`}
+                            columns={debtorColumns}
+                        />
                     )}
                 </>
             )}
