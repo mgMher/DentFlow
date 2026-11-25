@@ -31,7 +31,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '../../store';
 import { dentalRecordsActions } from '../../store/dental-records';
 import { useHttpState } from '../../hooks';
-import { SurfaceState, SurfaceStatus, ToothRecord, ToothStatus, ToothSurface } from '../../types';
+import { Link as RouterLink } from 'react-router-dom';
+import { SurfaceState, SurfaceStatus, ToothCondition, ToothRecord, ToothStatus, ToothSurface } from '../../types';
 import { formatDate, formatDateTime, formatCurrency } from '../../utils/formatters';
 import { staffName } from '../../utils/references';
 import {
@@ -39,7 +40,12 @@ import {
     SURFACE_STATUS_COLORS,
     TOOTH_STATUSES,
     TOOTH_STATUS_COLORS,
+    MOBILITY_GRADES,
+    TOOTH_MARKS,
+    conditionKey,
     entryState,
+    isMobility,
+    knownMarks,
     isPrimaryTooth,
     predecessorOf,
     sameSurfaces,
@@ -50,11 +56,67 @@ import {
 } from '../../utils/dental';
 import { StatusChip } from '../ui';
 import ToothGlyph from './ToothGlyph';
+import ToothSideView, { SIDE_VIEW_RATIO } from './ToothSideView';
+import ToothDiagnoses from './ToothDiagnoses';
 import ToothStatusChip from './ToothStatusChip';
 import TreatmentEntryForm, { VisitContext } from './TreatmentEntryForm';
 import ToothDocuments from '../documents/ToothDocuments';
 
 const EDITOR_SIZE = 120;
+const SIDE_WIDTH = 64;
+
+/** F20: the tooth's marks — fracture, periapical lesion, abrasion as toggles; mobility as one grade. */
+const MarksEditor: React.FC<{ marks: ToothCondition[]; onChange: (marks: ToothCondition[]) => void; disabled?: boolean }> = ({
+    marks,
+    onChange,
+    disabled,
+}) => {
+    const { t } = useTranslation();
+    const mobility = marks.find(isMobility) ?? '';
+    const toggle = (m: ToothCondition) => onChange(marks.includes(m) ? marks.filter((x) => x !== m) : [...marks, m]);
+    return (
+        <Box sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" fontWeight={600} gutterBottom>
+                {t('dental.marksTitle')}
+            </Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 1 }}>
+                {TOOTH_MARKS.map((m) => (
+                    <Chip
+                        key={m}
+                        size="small"
+                        label={t(conditionKey(m))}
+                        color={marks.includes(m) ? 'primary' : 'default'}
+                        variant={marks.includes(m) ? 'filled' : 'outlined'}
+                        onClick={disabled ? undefined : () => toggle(m)}
+                        aria-pressed={marks.includes(m)}
+                    />
+                ))}
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                <Typography variant="body2" color="text.secondary">
+                    {t('dental.mobility')}
+                </Typography>
+                <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    value={mobility}
+                    disabled={disabled}
+                    onChange={(_, v: ToothCondition | '' | null) =>
+                        onChange([...marks.filter((x) => !isMobility(x)), ...(v ? [v] : [])])
+                    }
+                    aria-label={t('dental.mobility')}
+                >
+                    <ToggleButton value="">{t('dental.mobilityNone')}</ToggleButton>
+                    {MOBILITY_GRADES.map((g, i) => (
+                        <ToggleButton key={g} value={g} aria-label={t(conditionKey(g))}>
+                            {['I', 'II', 'III'][i]}
+                        </ToggleButton>
+                    ))}
+                </ToggleButtonGroup>
+            </Box>
+        </Box>
+    );
+};
 
 type Brush = SurfaceStatus | 'sound';
 
@@ -158,6 +220,7 @@ const ToothDrawer: React.FC<ToothDrawerProps> = ({ patientId, toothNumber, tooth
     const [status, setStatus] = useState<ToothStatus>('healthy');
     const [surfaces, setSurfaces] = useState<SurfaceState[]>([]);
     const [notes, setNotes] = useState('');
+    const [marks, setMarks] = useState<ToothCondition[]>([]);
     const [brush, setBrush] = useState<Brush>('decayed');
     const [formOpen, setFormOpen] = useState(false);
 
@@ -166,6 +229,7 @@ const ToothDrawer: React.FC<ToothDrawerProps> = ({ patientId, toothNumber, tooth
         setStatus(tooth?.status ?? 'healthy');
         setSurfaces(tooth?.surfaces ?? []);
         setNotes(tooth?.notes ?? '');
+        setMarks(knownMarks(tooth?.conditions));
     }, [toothNumber, tooth]);
 
     useEffect(() => setFormOpen(false), [toothNumber]);
@@ -189,11 +253,15 @@ const ToothDrawer: React.FC<ToothDrawerProps> = ({ patientId, toothNumber, tooth
         `${t(surfaceKey(surface))}: ${state ? t(surfaceStatusKey(state)) : t('dental.surface.sound')}`;
 
     const dirty =
-        !!tooth && (status !== tooth.status || notes !== (tooth.notes ?? '') || !sameSurfaces(surfaces, tooth.surfaces));
+        !!tooth &&
+        (status !== tooth.status ||
+            notes !== (tooth.notes ?? '') ||
+            !sameSurfaces(surfaces, tooth.surfaces) ||
+            [...marks].sort().join() !== knownMarks(tooth.conditions).sort().join());
 
     const handleSave = () => {
         if (toothNumber === null) return;
-        dispatch(dentalRecordsActions.updateTooth({ patientId, data: { toothNumber, status, surfaces, notes } }));
+        dispatch(dentalRecordsActions.updateTooth({ patientId, data: { toothNumber, status, surfaces, notes, conditions: marks } }));
     };
 
     return (
@@ -279,7 +347,15 @@ const ToothDrawer: React.FC<ToothDrawerProps> = ({ patientId, toothNumber, tooth
                         ))}
                         <ToggleButton value="sound">{t('dental.surface.sound')}</ToggleButton>
                     </ToggleButtonGroup>
-                    <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 1, mb: 1 }}>
+                        <svg
+                            width={SIDE_WIDTH}
+                            height={SIDE_WIDTH * SIDE_VIEW_RATIO}
+                            viewBox={`0 0 ${SIDE_WIDTH} ${SIDE_WIDTH * SIDE_VIEW_RATIO}`}
+                            aria-hidden="true"
+                        >
+                            <ToothSideView toothNumber={toothNumber ?? 11} status={status} conditions={marks} width={SIDE_WIDTH} />
+                        </svg>
                         <svg
                             width={EDITOR_SIZE + 40}
                             height={EDITOR_SIZE + 50}
@@ -298,6 +374,10 @@ const ToothDrawer: React.FC<ToothDrawerProps> = ({ patientId, toothNumber, tooth
                         </svg>
                     </Box>
                     <SurfaceChips surfaces={surfaces} />
+
+                    <Box sx={{ mt: 2 }}>
+                        <MarksEditor marks={marks} onChange={setMarks} />
+                    </Box>
 
                     <TextField
                         fullWidth
@@ -322,8 +402,20 @@ const ToothDrawer: React.FC<ToothDrawerProps> = ({ patientId, toothNumber, tooth
                 </>
             ) : (
                 <Box>
-                    <ToothStatusChip status={tooth.status} />
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+                        <svg width={40} height={40 * SIDE_VIEW_RATIO} viewBox={`0 0 40 ${40 * SIDE_VIEW_RATIO}`} aria-hidden="true">
+                            <ToothSideView toothNumber={tooth.toothNumber} status={tooth.status} conditions={tooth.conditions} width={40} />
+                        </svg>
+                        <ToothStatusChip status={tooth.status} />
+                    </Box>
                     <SurfaceChips surfaces={tooth.surfaces ?? []} />
+                    {knownMarks(tooth.conditions).length > 0 && (
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
+                            {knownMarks(tooth.conditions).map((m) => (
+                                <Chip key={m} size="small" label={t(conditionKey(m))} />
+                            ))}
+                        </Box>
+                    )}
                     {tooth.notes && (
                         <Typography variant="body2" sx={{ mt: 1, overflowWrap: 'anywhere' }}>
                             {tooth.notes}
@@ -363,6 +455,18 @@ const ToothDrawer: React.FC<ToothDrawerProps> = ({ patientId, toothNumber, tooth
                 </Accordion>
             )}
 
+            {tooth && toothNumber !== null && (
+                <>
+                    <Divider sx={{ my: 3 }} />
+                    <ToothDiagnoses
+                        patientId={patientId}
+                        toothNumber={toothNumber}
+                        diagnoses={history?.current?.diagnoses ?? tooth.diagnoses ?? []}
+                        canEdit={canEdit}
+                    />
+                </>
+            )}
+
             <Divider sx={{ my: 3 }} />
             {toothNumber !== null && <ToothDocuments patientId={patientId} toothNumber={toothNumber} />}
 
@@ -395,6 +499,12 @@ const ToothDrawer: React.FC<ToothDrawerProps> = ({ patientId, toothNumber, tooth
                                             {entry.teeth.length > 1 && ` · ${t('dental.teeth')} ${entry.teeth.join(', ')}`}
                                             {entry.cost != null && ` · ${formatCurrency(entry.cost, entry.currency)}`}
                                         </Typography>
+                                        {entry.planId && typeof entry.planId === 'object' && (
+                                            <Typography variant="caption" component="div">
+                                                {t('dental.inPlan')}{' '}
+                                                <RouterLink to={`/patients/${patientId}/plans/${entry.planId._id}`}>{entry.planId.title}</RouterLink>
+                                            </Typography>
+                                        )}
                                         {entry.notes && (
                                             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', overflowWrap: 'anywhere' }}>
                                                 {entry.notes}

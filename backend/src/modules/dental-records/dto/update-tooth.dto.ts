@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
     ArrayMaxSize,
+    ArrayMinSize,
+    IsBoolean,
     IsArray,
     IsEnum,
     IsIn,
@@ -12,7 +14,8 @@ import {
     MaxLength,
     ValidateNested,
 } from 'class-validator';
-import { SurfaceStatus, ToothStatus, ToothSurface } from '../dental-record.schema';
+import { SurfaceStatus, ToothCondition, ToothStatus, ToothSurface } from '../dental-record.schema';
+import { DIAGNOSIS_CODE_SET } from '../icd10-dental';
 
 export class SurfaceStateDto {
     @ApiProperty({ enum: ToothSurface, example: ToothSurface.MESIAL })
@@ -50,13 +53,17 @@ export class UpdateToothDto {
     @Type(() => SurfaceStateDto)
     surfaces?: SurfaceStateDto[];
 
-    @ApiPropertyOptional({ example: ['caries', 'fracture'] })
+    @ApiPropertyOptional({
+        enum: ToothCondition,
+        isArray: true,
+        example: [ToothCondition.FRACTURE, ToothCondition.MOBILITY_2],
+        description: 'F20: replaces the marks; one mobility grade at most',
+    })
     @IsOptional()
     @IsArray()
-    @ArrayMaxSize(20)
-    @IsString({ each: true })
-    @MaxLength(120, { each: true })
-    conditions?: string[];
+    @ArrayMaxSize(Object.keys(ToothCondition).length)
+    @IsEnum(ToothCondition, { each: true })
+    conditions?: ToothCondition[];
 
     @ApiPropertyOptional({ example: 'Composite filling placed on mesial surface' })
     @IsOptional()
@@ -96,4 +103,31 @@ export class EruptToothDto {
     @ApiProperty({ example: 11, description: 'FDI number of the permanent tooth' })
     @IsInt()
     toothNumber: number;
+}
+
+/** F20: one ICD-10 diagnosis on one or several teeth. */
+export class AddDiagnosisDto {
+    @ApiProperty({ example: [36, 37], description: 'FDI tooth numbers on the current chart' })
+    @IsArray()
+    @ArrayMinSize(1)
+    @ArrayMaxSize(52)
+    @IsInt({ each: true })
+    teeth: number[];
+
+    @ApiProperty({ example: 'K02.1', description: 'ICD-10 code from K00–K08' })
+    @IsString()
+    @IsIn([...DIAGNOSIS_CODE_SET], { message: 'code must be an ICD-10 dental code (K00–K08)' })
+    code: string;
+
+    @ApiPropertyOptional({ example: 'Deep, close to the pulp' })
+    @IsOptional()
+    @IsString()
+    @MaxLength(500)
+    notes?: string;
+}
+
+export class ResolveDiagnosisDto {
+    @ApiProperty({ description: 'true marks it resolved (treated); false makes it current again' })
+    @IsBoolean()
+    resolved: boolean;
 }

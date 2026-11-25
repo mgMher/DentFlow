@@ -1,4 +1,13 @@
-export { UpdateToothDto, UpdateTeethDto, SetChartTypeDto, GetChartQueryDto, SurfaceStateDto, EruptToothDto } from './update-tooth.dto';
+export {
+    UpdateToothDto,
+    UpdateTeethDto,
+    SetChartTypeDto,
+    GetChartQueryDto,
+    SurfaceStateDto,
+    EruptToothDto,
+    AddDiagnosisDto,
+    ResolveDiagnosisDto,
+} from './update-tooth.dto';
 export {
     CreateTreatmentEntryDto,
     CompleteTreatmentEntryDto,

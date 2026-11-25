@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Types } from 'mongoose';
 import { CurrentUser, Role, Roles } from 'src/common/decorators';
 import { ParseObjectIdPipe } from 'src/common/pipes';
 import { DentalRecordsService } from './dental-records.service';
+import { TreatmentPlansService } from './treatment-plans.service';
+import { TreatmentEntryStatus } from './treatment-entry.schema';
 import {
     UpdateToothDto,
     UpdateTeethDto,
@@ -14,6 +16,8 @@ import {
     CompleteTreatmentEntryDto,
     VoidTreatmentEntryDto,
     QueryRecordsDto,
+    AddDiagnosisDto,
+    ResolveDiagnosisDto,
 } from './dto';
 
 /** Role matrix (D5): the chart and treatment entries are clinical records. Everyone else views. */
@@ -23,7 +27,59 @@ const CHART_EDITORS = [Role.SUPER_ADMIN, Role.CLINIC_ADMIN, Role.DENTIST];
 @ApiBearerAuth()
 @Controller('dental-records')
 export class DentalRecordsController {
-    constructor(private readonly dentalRecordsService: DentalRecordsService) {}
+    constructor(
+        private readonly dentalRecordsService: DentalRecordsService,
+        private readonly plans: TreatmentPlansService,
+    ) {}
+
+    @Get('diagnosis-codes')
+    @ApiOperation({ summary: 'F20: ICD-10 dental diagnoses (K00–K08) with Armenian, Russian and English names' })
+    diagnosisCodes() {
+        return this.dentalRecordsService.diagnosisCodes();
+    }
+
+    @Post(':patientId/diagnoses')
+    @Roles(...CHART_EDITORS)
+    @ApiOperation({ summary: 'F20: add an ICD-10 diagnosis to one or several teeth' })
+    addDiagnosis(
+        @Param('patientId', ParseObjectIdPipe) patientId: Types.ObjectId,
+        @Body() dto: AddDiagnosisDto,
+        @CurrentUser('clinicId') clinicId: string,
+        @CurrentUser('userId') userId: string,
+    ) {
+        return this.dentalRecordsService.addDiagnosis(new Types.ObjectId(clinicId), patientId, new Types.ObjectId(userId), dto);
+    }
+
+    @Patch(':patientId/diagnoses/:diagnosisId/resolve')
+    @Roles(...CHART_EDITORS)
+    @ApiOperation({ summary: 'F20: mark a diagnosis resolved (or current again)' })
+    resolveDiagnosis(
+        @Param('patientId', ParseObjectIdPipe) patientId: Types.ObjectId,
+        @Param('diagnosisId', ParseObjectIdPipe) diagnosisId: Types.ObjectId,
+        @Body() dto: ResolveDiagnosisDto,
+        @CurrentUser('clinicId') clinicId: string,
+        @CurrentUser('userId') userId: string,
+    ) {
+        return this.dentalRecordsService.setDiagnosisResolved(
+            new Types.ObjectId(clinicId),
+            patientId,
+            diagnosisId,
+            dto.resolved,
+            new Types.ObjectId(userId),
+        );
+    }
+
+    @Delete(':patientId/diagnoses/:diagnosisId')
+    @Roles(...CHART_EDITORS)
+    @ApiOperation({ summary: 'F20: remove a diagnosis entered by mistake' })
+    removeDiagnosis(
+        @Param('patientId', ParseObjectIdPipe) patientId: Types.ObjectId,
+        @Param('diagnosisId', ParseObjectIdPipe) diagnosisId: Types.ObjectId,
+        @CurrentUser('clinicId') clinicId: string,
+        @CurrentUser('userId') userId: string,
+    ) {
+        return this.dentalRecordsService.removeDiagnosis(new Types.ObjectId(clinicId), patientId, diagnosisId, new Types.ObjectId(userId));
+    }
 
     @Get(':patientId/chart')
     @ApiOperation({ summary: 'Get dental chart for a patient (creates if not exists)' })
@@ -143,7 +199,12 @@ export class DentalRecordsController {
         @Body() dto: CreateTreatmentEntryDto,
         @CurrentUser('clinicId') clinicId: string,
         @CurrentUser('userId') userId: string,
+        @CurrentUser('role') role: Role,
     ) {
+        // F20: planned work always belongs to a plan.
+        if (dto.status === TreatmentEntryStatus.PLANNED) {
+            return this.plans.addPlannedFromChart(new Types.ObjectId(clinicId), patientId, new Types.ObjectId(userId), role, dto);
+        }
         return this.dentalRecordsService.addTreatmentEntry(
             new Types.ObjectId(clinicId),
             patientId,

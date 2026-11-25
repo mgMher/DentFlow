@@ -302,13 +302,37 @@ export interface Treatment {
 // Dental Record types — tooth numbers are FDI (11–48, primary 51–85)
 export type ToothStatus =
     | 'healthy' | 'filled' | 'crown' | 'missing' | 'implant'
-    | 'needs_treatment' | 'root_canal' | 'decayed' | 'bridge' | 'veneer';
+    | 'needs_treatment' | 'root_canal' | 'decayed' | 'bridge' | 'veneer'
+    | 'residual_root' | 'impacted';
+
+/** F20: marks that combine on a tooth (one mobility grade at a time). */
+export type ToothCondition = 'fracture' | 'periapical_lesion' | 'abrasion' | 'mobility_1' | 'mobility_2' | 'mobility_3';
+
+/** F20: an ICD-10 diagnosis on a tooth. `dentistId` / `resolvedBy` are populated in the tooth history. */
+export interface ToothDiagnosis {
+    _id: string;
+    code: string;
+    date: string;
+    dentistId?: string | { _id: string; firstName: string; lastName: string };
+    notes?: string;
+    resolvedAt?: string;
+    resolvedBy?: string | { _id: string; firstName: string; lastName: string };
+}
+
+/** F20: one ICD-10 K00–K08 code with its names. */
+export interface DiagnosisCode {
+    code: string;
+    group: string;
+    hy: string;
+    ru: string;
+    en: string;
+}
 
 export type ToothSurface =
     | 'mesial' | 'distal' | 'occlusal' | 'incisal'
     | 'buccal' | 'lingual' | 'palatal' | 'cervical';
 
-export type SurfaceStatus = 'decayed' | 'filled' | 'sealant';
+export type SurfaceStatus = 'decayed' | 'filled' | 'sealant' | 'temporary';
 
 export interface SurfaceState {
     surface: ToothSurface;
@@ -337,6 +361,7 @@ export interface ToothRecord {
     status: ToothStatus;
     surfaces: SurfaceState[];
     conditions: string[];
+    diagnoses?: ToothDiagnosis[];
     notes?: string;
     history?: ToothStatusChange[];
     updatedAt?: string;
@@ -353,6 +378,8 @@ export interface DentalChart {
     archivedChartTypes: ChartType[];
     /** Mixed chart: primary teeth replaced by their permanent successor (kept on the server). */
     replacedTeeth?: { toothNumber: number; replacedAt: string }[];
+    /** F20: teeth with planned work still open in a plan. */
+    plannedTeeth?: number[];
     notes?: string;
 }
 
@@ -365,6 +392,7 @@ export interface ToothHistory {
         conditions: string[];
         notes?: string;
         updatedAt?: string;
+        diagnoses?: ToothDiagnosis[];
     } | null;
     statusHistory: ToothStatusChange[];
     treatments: TreatmentEntry[];

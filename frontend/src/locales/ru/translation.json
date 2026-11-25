@@ -425,13 +425,16 @@
       "bridge": "М",
       "implant": "И",
       "missing": "О",
-      "healthy": ""
+      "healthy": "",
+      "residual_root": "R",
+      "impacted": "Рт"
     },
     "surface": {
       "decayed": "Кариес",
       "filled": "Пломба",
       "sealant": "Герметик",
-      "sound": "Здорова"
+      "sound": "Здорова",
+      "temporary": "Временная пломба"
     },
     "mixedChart": "Сменный прикус",
     "primaryTooth": "Молочный зуб",
@@ -440,7 +443,46 @@
     "successorErupted": "Прорезался постоянный {{tooth}}",
     "undoEruption": "Отменить: ещё не прорезался",
     "undoEruptionBack": "Отменить: вернуть молочный {{tooth}}",
-    "legendPrimary": "молочный зуб (постоянный на его месте ещё не прорезался)"
+    "legendPrimary": "молочный зуб (постоянный на его месте ещё не прорезался)",
+    "residualRoot": "Остаточный корень",
+    "impacted": "Ретинированный",
+    "marks": {
+      "fracture": "Перелом",
+      "periapical_lesion": "Периапикальный очаг",
+      "abrasion": "Стираемость (абразия)",
+      "mobility_1": "Подвижность I",
+      "mobility_2": "Подвижность II",
+      "mobility_3": "Подвижность III"
+    },
+    "marksTitle": "Отметки",
+    "mobility": "Подвижность",
+    "mobilityNone": "Нет",
+    "mobilityLegend": "Подвижность (I–III)",
+    "hasPlanned": "Запланированная работа",
+    "diagnosis": "Диагноз (МКБ-10)",
+    "diagnoses": "Диагнозы",
+    "noDiagnoses": "Диагнозов пока нет",
+    "addDiagnosis": "Добавить диагноз",
+    "resolvedOn": "Снят {{date}}",
+    "resolveDiagnosis": "Отметить снятым",
+    "reopenDiagnosis": "Снова сделать текущим",
+    "removeDiagnosis": "Удалить (внесён по ошибке)",
+    "inPlan": "В плане:",
+    "plan": "План",
+    "planDraftsOnly": "Новые позиции можно добавлять только в черновики планов",
+    "newCurrentPlan": "Для этого будет создан новый черновик плана «Текущий план».",
+    "teethSelected_one": "Выбран {{count}} зуб: {{teeth}}",
+    "teethSelected_few": "Выбрано {{count}} зуба: {{teeth}}",
+    "teethSelected_many": "Выбрано {{count}} зубов: {{teeth}}",
+    "teethSelected_other": "Выбрано {{count}} зуба: {{teeth}}",
+    "setState": "Задать состояние",
+    "addMark": "Добавить отметку",
+    "planTreatment": "Запланировать лечение",
+    "clearSelection": "Сбросить",
+    "addDiagnosisTo": "Диагноз для зубов {{teeth}}",
+    "planTreatmentOn": "Запланировать лечение на зубах {{teeth}}",
+    "selectSeveral": "Выбрать несколько",
+    "selectSeveralHint": "Нажимайте на зубы, чтобы выбрать их, затем выберите действие (или Shift+клик в любой момент)"
   },
   "treatments": {
     "title": "Лечение",
@@ -1118,7 +1160,9 @@
     "templateNotFound": "Шаблон не найден",
     "categoryNameTaken": "Категория с таким названием уже есть",
     "categoryInUse": "Эта категория ещё используется в процедурах — скройте её",
-    "categoryNotFound": "Категория не найдена"
+    "categoryNotFound": "Категория не найдена",
+    "oneMobilityGrade": "У зуба может быть только одна степень подвижности",
+    "diagnosisNotFound": "Диагноз не найден"
   },
   "plans": {
     "tab": "Планы лечения",
@@ -2235,6 +2279,7 @@
     "dentistSignature": "Подпись врача",
     "patientSignature": "Подпись пациента",
     "age_few": "{{count}} года",
-    "age_many": "{{count}} лет"
+    "age_many": "{{count}} лет",
+    "addIcd": "Добавить код МКБ-10"
   }
 }

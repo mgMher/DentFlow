@@ -32,6 +32,7 @@ import {
 import api from '../../api/axios';
 import { usePermission } from '../../hooks';
 import { NOTE_FIELDS, NoteField, NoteTemplate, NoteText, VisitNote } from '../../types';
+import DiagnosisPicker, { diagnosisLabel } from '../dental/DiagnosisPicker';
 import { apiErrorMessage } from '../../utils/apiError';
 import { formatDateTime } from '../../utils/formatters';
 import { staffName } from '../../utils/references';
@@ -58,7 +59,7 @@ interface VisitNoteFormProps {
  * template never wipes what was written.
  */
 const VisitNoteForm: React.FC<VisitNoteFormProps> = ({ appointmentId, note, onSaved, onPrint, onDirtyChange }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const can = usePermission();
     const canWrite = can('writeVisitNotes');
     const isAdmin = can('manageNoteTemplates');
@@ -193,18 +194,36 @@ const VisitNoteForm: React.FC<VisitNoteFormProps> = ({ appointmentId, note, onSa
             )}
             <Stack spacing={2}>
                 {NOTE_FIELDS.map((f) => (
-                    <TextField
-                        key={f}
-                        label={t(`visit.note.${f}`)}
-                        value={text[f]}
-                        onChange={(e) => setText((prev) => ({ ...prev, [f]: e.target.value }))}
-                        multiline
-                        minRows={ROWS[f]}
-                        fullWidth
-                        size="small"
-                        disabled={!canWrite}
-                        inputProps={{ maxLength: 5000 }}
-                    />
+                    <Box key={f}>
+                        <TextField
+                            label={t(`visit.note.${f}`)}
+                            value={text[f]}
+                            onChange={(e) => setText((prev) => ({ ...prev, [f]: e.target.value }))}
+                            multiline
+                            minRows={ROWS[f]}
+                            fullWidth
+                            size="small"
+                            disabled={!canWrite}
+                            inputProps={{ maxLength: 5000 }}
+                        />
+                        {/* F20: an ICD-10 code adds "K02.1 Caries of dentine" on its own line; the text stays free. */}
+                        {f === 'diagnosis' && canWrite && (
+                            <Box sx={{ mt: 1 }}>
+                                <DiagnosisPicker
+                                    value={null}
+                                    clearAfterPick
+                                    label={t('visit.addIcd')}
+                                    onChange={(code) =>
+                                        code &&
+                                        setText((prev) => {
+                                            const line = diagnosisLabel(code, i18n.language);
+                                            return { ...prev, diagnosis: prev.diagnosis.trim() ? `${prev.diagnosis.trim()}\n${line}` : line };
+                                        })
+                                    }
+                                />
+                            </Box>
+                        )}
+                    </Box>
                 ))}
             </Stack>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 2, flexWrap: 'wrap' }}>

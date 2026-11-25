@@ -14,6 +14,23 @@ export enum ToothStatus {
     DECAYED = 'decayed',
     BRIDGE = 'bridge',
     VENEER = 'veneer',
+    /** F20: only the root is left. */
+    RESIDUAL_ROOT = 'residual_root',
+    /** F20: unerupted, held in the bone. */
+    IMPACTED = 'impacted',
+}
+
+/**
+ * F20: marks that can be combined on one tooth, separate from its state and
+ * surfaces. Mobility has one grade at a time.
+ */
+export enum ToothCondition {
+    FRACTURE = 'fracture',
+    PERIAPICAL_LESION = 'periapical_lesion',
+    ABRASION = 'abrasion',
+    MOBILITY_1 = 'mobility_1',
+    MOBILITY_2 = 'mobility_2',
+    MOBILITY_3 = 'mobility_3',
 }
 
 /**
@@ -40,6 +57,8 @@ export enum SurfaceStatus {
     DECAYED = 'decayed',
     FILLED = 'filled',
     SEALANT = 'sealant',
+    /** F20: a temporary filling. */
+    TEMPORARY = 'temporary',
 }
 
 @Schema({ _id: false })
@@ -87,6 +106,32 @@ export class ToothStatusChange {
 
 export const ToothStatusChangeSchema = SchemaFactory.createForClass(ToothStatusChange);
 
+/** F20: an ICD-10 diagnosis (K00–K08) on a tooth; resolved rather than deleted once treated. */
+@Schema({ _id: true })
+export class ToothDiagnosis {
+    _id: Types.ObjectId;
+
+    @Prop({ required: true })
+    code: string;
+
+    @Prop({ required: true })
+    date: Date;
+
+    @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' })
+    dentistId: Types.ObjectId;
+
+    @Prop({ trim: true })
+    notes: string;
+
+    @Prop()
+    resolvedAt: Date;
+
+    @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' })
+    resolvedBy: Types.ObjectId;
+}
+
+export const ToothDiagnosisSchema = SchemaFactory.createForClass(ToothDiagnosis);
+
 @Schema({ _id: false })
 export class ToothRecord {
     @Prop({ required: true })
@@ -100,11 +145,15 @@ export class ToothRecord {
     @Prop({ type: [SurfaceStateSchema], default: [] })
     surfaces: SurfaceState[];
 
+    /** F20: `ToothCondition` marks (older charts may hold free text). */
     @Prop({ type: [String], default: [] })
     conditions: string[];
 
     @Prop({ trim: true })
     notes: string;
+
+    @Prop({ type: [ToothDiagnosisSchema], default: [] })
+    diagnoses: ToothDiagnosis[];
 
     /** Newest last. Every change to this tooth appends an entry. */
     @Prop({ type: [ToothStatusChangeSchema], default: [] })

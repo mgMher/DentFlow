@@ -14,9 +14,11 @@ import {
     SurfaceState,
     SurfaceStatus,
     ToothRecord,
+    ToothCondition,
     ToothStatus,
     ToothSurface,
 } from './dental-record.schema';
+import { DIAGNOSIS_CODES } from './icd10-dental';
 import { TreatmentEntry, TreatmentEntryDocument, TreatmentEntryStatus } from './treatment-entry.schema';
 import {
     TreatmentPlan,
@@ -26,6 +28,7 @@ import {
 } from './treatment-plan.schema';
 import {
     UpdateToothDto,
+    AddDiagnosisDto,
     CreateTreatmentEntryDto,
     CompleteTreatmentEntryDto,
     QueryRecordsDto,
@@ -50,7 +53,10 @@ const isCharted = (t: ToothRecord) =>
 const CHART_SAVE_ATTEMPTS = 5;
 
 /** Whole-tooth results that replace the crown, so earlier surface findings no longer apply. */
-const CLEARS_SURFACES = [ToothStatus.MISSING, ToothStatus.IMPLANT, ToothStatus.CROWN];
+/** A tooth in one of these states has no surfaces to chart. */
+const CLEARS_SURFACES = [ToothStatus.MISSING, ToothStatus.IMPLANT, ToothStatus.CROWN, ToothStatus.RESIDUAL_ROOT, ToothStatus.IMPACTED];
+
+const MOBILITY = [ToothCondition.MOBILITY_1, ToothCondition.MOBILITY_2, ToothCondition.MOBILITY_3] as string[];
 
 const TREATED_STATUSES = [
     ToothStatus.FILLED,
@@ -440,10 +446,16 @@ export class DentalRecordsService implements OnModuleInit {
             }
         }
 
+        if ((change.conditions ?? []).filter((c) => MOBILITY.includes(c)).length > 1) {
+            throw new BadRequestException(errorBody('oneMobilityGrade', 'A tooth has one mobility grade at a time'));
+        }
+
         const currentSurfaces = plainSurfaces(tooth.surfaces);
         const previousStatus = tooth.status;
         const nextStatus = change.status ?? tooth.status;
-        const nextSurfaces = change.surfaces ? plainSurfaces(change.surfaces) : currentSurfaces;
+        // F20: a tooth that becomes missing, a crown, a residual root… has no surfaces left to chart.
+        const clears = !change.surfaces && nextStatus !== previousStatus && CLEARS_SURFACES.includes(nextStatus);
+        const nextSurfaces = change.surfaces ? plainSurfaces(change.surfaces) : clears ? [] : currentSurfaces;
         const nextConditions = change.conditions ?? tooth.conditions ?? [];
         const nextNotes = change.notes ?? tooth.notes ?? '';
 
@@ -552,11 +564,89 @@ export class DentalRecordsService implements OnModuleInit {
                       conditions: tooth.conditions,
                       notes: tooth.notes,
                       updatedAt: tooth.updatedAt,
+                      diagnoses: await this.dentalRecordModel.populate(
+                          [...(tooth.diagnoses ?? [])].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
+                          [
+                              { path: 'dentistId', select: PERSON, model: 'User' },
+                              { path: 'resolvedBy', select: PERSON, model: 'User' },
+                          ],
+                      ),
                   }
                 : null,
             statusHistory,
             treatments,
         };
+    }
+
+    // ── Diagnoses (F20) ──────────────────────────────────────────────────────
+
+    /** The ICD-10 K00–K08 list, names in Armenian, Russian and English. */
+    diagnosisCodes() {
+        return DIAGNOSIS_CODES;
+    }
+
+    /** One diagnosis on each of the teeth (all must be on the current chart). */
+    async addDiagnosis(clinicId: Types.ObjectId, patientId: Types.ObjectId, userId: Types.ObjectId, dto: AddDiagnosisDto) {
+        const teeth = [...new Set(dto.teeth)];
+        const invalid = teeth.filter((n) => !isFdiTooth(n));
+        if (invalid.length) {
+            throw new BadRequestException(errorBody('invalidTooth', `Not FDI tooth numbers: ${invalid.join(', ')}`));
+        }
+        const now = new Date();
+        const chart = await this.mutateChart(clinicId, patientId, (chart) => {
+            for (const toothNumber of teeth) {
+                const tooth = chart.teeth.find((t) => t.toothNumber === toothNumber);
+                if (!tooth) {
+                    throw new NotFoundException(errorBody('toothNotInChart', `Tooth ${toothNumber} is not on this ${chart.chartType} chart`));
+                }
+                tooth.diagnoses = [
+                    ...(tooth.diagnoses ?? []),
+                    { _id: new Types.ObjectId(), code: dto.code, date: now, dentistId: userId, notes: dto.notes } as ToothRecord['diagnoses'][number],
+                ];
+            }
+            chart.lastUpdatedBy = userId;
+            chart.markModified('teeth');
+        });
+        return this.toResponse(chart);
+    }
+
+    /** Resolved once treated (kept for the record), or current again. */
+    async setDiagnosisResolved(
+        clinicId: Types.ObjectId,
+        patientId: Types.ObjectId,
+        diagnosisId: Types.ObjectId,
+        resolved: boolean,
+        userId: Types.ObjectId,
+    ) {
+        const chart = await this.mutateChart(clinicId, patientId, (chart) => {
+            const diagnosis = this.findDiagnosis(chart, diagnosisId);
+            diagnosis.resolvedAt = resolved ? new Date() : (undefined as unknown as Date);
+            diagnosis.resolvedBy = resolved ? userId : (undefined as unknown as Types.ObjectId);
+            chart.lastUpdatedBy = userId;
+            chart.markModified('teeth');
+        });
+        return this.toResponse(chart);
+    }
+
+    /** A diagnosis entered by mistake. */
+    async removeDiagnosis(clinicId: Types.ObjectId, patientId: Types.ObjectId, diagnosisId: Types.ObjectId, userId: Types.ObjectId) {
+        const chart = await this.mutateChart(clinicId, patientId, (chart) => {
+            this.findDiagnosis(chart, diagnosisId);
+            for (const tooth of chart.teeth) {
+                tooth.diagnoses = (tooth.diagnoses ?? []).filter((d) => !d._id.equals(diagnosisId));
+            }
+            chart.lastUpdatedBy = userId;
+            chart.markModified('teeth');
+        });
+        return this.toResponse(chart);
+    }
+
+    private findDiagnosis(chart: DentalRecordDocument, diagnosisId: Types.ObjectId) {
+        for (const tooth of chart.teeth) {
+            const found = (tooth.diagnoses ?? []).find((d) => d._id.equals(diagnosisId));
+            if (found) return found;
+        }
+        throw new NotFoundException(errorBody('diagnosisNotFound', 'Diagnosis not found'));
     }
 
     // ── Treatment entries ────────────────────────────────────────────────────
@@ -808,10 +898,18 @@ export class DentalRecordsService implements OnModuleInit {
     }
 
     /** The chart without the archived teeth, which only the server needs; their types are listed instead. */
-    private toResponse(chart: DentalRecordDocument) {
+    private async toResponse(chart: DentalRecordDocument) {
         const { archivedCharts, replacedTeeth, ...rest } = chart.toObject<DentalRecord>();
+        // F20: teeth with planned work still open in a plan, marked on the chart.
+        const plannedTeeth: number[] = await this.treatmentEntryModel.distinct('teeth', {
+            clinicId: chart.clinicId,
+            patientId: chart.patientId,
+            status: TreatmentEntryStatus.PLANNED,
+            voidedAt: null,
+        });
         return {
             ...rest,
+            plannedTeeth: plannedTeeth.sort((a, b) => a - b),
             archivedChartTypes: (archivedCharts ?? []).map((a) => a.chartType),
             // F12: which teeth have been replaced (the records stay on the server).
             replacedTeeth: (replacedTeeth ?? []).map((r) => ({ toothNumber: r.tooth.toothNumber, replacedAt: r.replacedAt })),
@@ -825,6 +923,6 @@ export class DentalRecordsService implements OnModuleInit {
     }
 
     private defaultTooth(toothNumber: number): ToothRecord {
-        return { toothNumber, status: ToothStatus.HEALTHY, surfaces: [], conditions: [], notes: '', history: [] } as unknown as ToothRecord;
+        return { toothNumber, status: ToothStatus.HEALTHY, surfaces: [], conditions: [], diagnoses: [], notes: '', history: [] } as unknown as ToothRecord;
     }
 }

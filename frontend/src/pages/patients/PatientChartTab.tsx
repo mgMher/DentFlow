@@ -2,12 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Box, Card, CardContent, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Box, Button, Card, CardContent, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { LibraryAddCheck as SelectSeveralIcon } from '@mui/icons-material';
 import { RootState } from '../../store';
 import { dentalRecordsActions } from '../../store/dental-records';
 import { ConfirmDialog, EmptyState, LoadingSpinner } from '../../components/ui';
 import Odontogram from '../../components/dental/Odontogram';
 import ToothDrawer from '../../components/dental/ToothDrawer';
+import SeveralTeethBar from '../../components/dental/SeveralTeethBar';
+import ToothSideView, { SIDE_VIEW_RATIO } from '../../components/dental/ToothSideView';
 import { useHttpState, usePermission } from '../../hooks';
 import { ChartType, Patient } from '../../types';
 import PerioPanel from '../../components/perio/PerioPanel';
@@ -86,6 +89,9 @@ export const DentalChartView: React.FC<{ patientId: string; suggestedChartType: 
     const loading = useSelector((state: RootState) => state.http.loading.includes('GET_CHART'));
 
     const [selectedTooth, setSelectedTooth] = useState<number | null>(null);
+    /** F20: several teeth picked to change together (the "Select several" mode, or Shift / Ctrl / ⌘-click). */
+    const [severalMode, setSeveralMode] = useState(false);
+    const [selectedTeeth, setSelectedTeeth] = useState<number[]>([]);
     const [pendingType, setPendingType] = useState<ChartType | null>(null);
     // Mixed chart: the tooth to open once an eruption is saved.
     const [afterErupt, setAfterErupt] = useState<number | null>(null);
@@ -116,11 +122,27 @@ export const DentalChartView: React.FC<{ patientId: string; suggestedChartType: 
     useEffect(() => {
         dispatch(dentalRecordsActions.getChart({ patientId, chartType: suggestedChartType }));
         setSelectedTooth(null);
+        setSelectedTeeth([]);
     }, [dispatch, patientId, suggestedChartType]);
 
     const closeDrawer = () => {
         setSelectedTooth(null);
         dispatch(dentalRecordsActions.clearToothHistory());
+    };
+
+    const clickTooth = (toothNumber: number, multi: boolean) => {
+        if (canEdit && (severalMode || multi)) {
+            setSelectedTooth(null);
+            setSelectedTeeth((prev) => (prev.includes(toothNumber) ? prev.filter((n) => n !== toothNumber) : [...prev, toothNumber]));
+            return;
+        }
+        setSelectedTeeth([]);
+        openTooth(toothNumber);
+    };
+
+    const clearSeveral = () => {
+        setSelectedTeeth([]);
+        setSeveralMode(false);
     };
 
     const openTooth = (toothNumber: number) => {
@@ -170,9 +192,21 @@ export const DentalChartView: React.FC<{ patientId: string; suggestedChartType: 
                                 {t('dental.odontogram')}
                             </Typography>
                             <Typography variant="body2" color="text.secondary">
-                                {canEdit ? t('dental.selectTooth') : t('dental.viewOnly')}
+                                {canEdit ? (severalMode ? t('dental.selectSeveralHint') : t('dental.selectTooth')) : t('dental.viewOnly')}
                             </Typography>
                         </Box>
+                        {canEdit && (
+                            <Button
+                                size="small"
+                                variant={severalMode ? 'contained' : 'outlined'}
+                                startIcon={<SelectSeveralIcon />}
+                                onClick={() => (severalMode ? clearSeveral() : setSeveralMode(true))}
+                                aria-pressed={severalMode}
+                                sx={{ displayPrint: 'none' }}
+                            >
+                                {t('dental.selectSeveral')}
+                            </Button>
+                        )}
                         <ToggleButtonGroup
                             size="small"
                             exclusive
@@ -190,8 +224,14 @@ export const DentalChartView: React.FC<{ patientId: string; suggestedChartType: 
                         chartType={chart.chartType}
                         teeth={chart.teeth}
                         selectedTooth={selectedTooth}
-                        onToothClick={openTooth}
+                        selectedTeeth={selectedTeeth}
+                        plannedTeeth={chart.plannedTeeth}
+                        onToothClick={clickTooth}
                     />
+
+                    {canEdit && (
+                        <SeveralTeethBar patientId={patientId} selected={selectedTeeth} teeth={chart.teeth} visit={visit} onClear={clearSeveral} />
+                    )}
 
                     <Box sx={{ mt: 3, display: 'grid', gap: 1.5 }}>
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
@@ -226,6 +266,26 @@ export const DentalChartView: React.FC<{ patientId: string; suggestedChartType: 
                                     swatch={<Box sx={{ width: 14, height: 14, borderRadius: '2px', bgcolor: SURFACE_STATUS_COLORS[s] }} />}
                                 />
                             ))}
+                        </Box>
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
+                            <Typography variant="caption" fontWeight={700} color="text.secondary">
+                                {t('dental.marksTitle')}:
+                            </Typography>
+                            {(['fracture', 'periapical_lesion', 'abrasion', 'mobility_2'] as const).map((m) => (
+                                <LegendItem
+                                    key={m}
+                                    label={m === 'mobility_2' ? t('dental.mobilityLegend') : t(`dental.marks.${m}`)}
+                                    swatch={
+                                        <svg width={12} height={12 * SIDE_VIEW_RATIO} viewBox={`0 0 12 ${12 * SIDE_VIEW_RATIO}`} aria-hidden="true">
+                                            <ToothSideView toothNumber={16} status="healthy" conditions={[m]} width={12} />
+                                        </svg>
+                                    }
+                                />
+                            ))}
+                            <LegendItem
+                                label={t('dental.hasPlanned')}
+                                swatch={<Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'primary.main' }} />}
+                            />
                         </Box>
                         {chart.chartType === 'mixed' && (
                             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>

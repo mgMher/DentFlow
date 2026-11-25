@@ -42,7 +42,7 @@
     "requiredFieldsHint": "Fields marked with * are required",
     "notProvided": "Not provided",
     "retry": "Try again",
-    "noResults": "No matches",
+    "noResults": "Nothing found",
     "typeToSearch": "Type a name or phone to search",
     "none": "None",
     "previous": "Previous",
@@ -413,13 +413,16 @@
       "bridge": "B",
       "implant": "I",
       "missing": "M",
-      "healthy": ""
+      "healthy": "",
+      "residual_root": "RR",
+      "impacted": "Imp"
     },
     "surface": {
       "decayed": "Caries",
       "filled": "Filling",
       "sealant": "Sealant",
-      "sound": "Sound"
+      "sound": "Sound",
+      "temporary": "Temporary filling"
     },
     "mixedChart": "Mixed dentition",
     "primaryTooth": "Primary tooth",
@@ -428,7 +431,44 @@
     "successorErupted": "Permanent {{tooth}} erupted",
     "undoEruption": "Undo: not erupted yet",
     "undoEruptionBack": "Undo: bring back primary {{tooth}}",
-    "legendPrimary": "primary tooth (its permanent successor has not erupted yet)"
+    "legendPrimary": "primary tooth (its permanent successor has not erupted yet)",
+    "residualRoot": "Residual root",
+    "impacted": "Impacted",
+    "marks": {
+      "fracture": "Fracture",
+      "periapical_lesion": "Periapical lesion",
+      "abrasion": "Abrasion",
+      "mobility_1": "Mobility I",
+      "mobility_2": "Mobility II",
+      "mobility_3": "Mobility III"
+    },
+    "marksTitle": "Marks",
+    "mobility": "Mobility",
+    "mobilityNone": "None",
+    "mobilityLegend": "Mobility (I–III)",
+    "hasPlanned": "Planned work",
+    "diagnosis": "Diagnosis (ICD-10)",
+    "diagnoses": "Diagnoses",
+    "noDiagnoses": "No diagnoses yet",
+    "addDiagnosis": "Add diagnosis",
+    "resolvedOn": "Resolved {{date}}",
+    "resolveDiagnosis": "Mark resolved",
+    "reopenDiagnosis": "Make current again",
+    "removeDiagnosis": "Remove (entered by mistake)",
+    "inPlan": "In plan:",
+    "plan": "Plan",
+    "planDraftsOnly": "Only draft plans can take new items",
+    "newCurrentPlan": "A new draft plan \"Current plan\" will be made for it.",
+    "teethSelected_one": "{{count}} tooth selected: {{teeth}}",
+    "teethSelected_other": "{{count}} teeth selected: {{teeth}}",
+    "setState": "Set state",
+    "addMark": "Add mark",
+    "planTreatment": "Plan treatment",
+    "clearSelection": "Clear",
+    "addDiagnosisTo": "Diagnosis for teeth {{teeth}}",
+    "planTreatmentOn": "Plan a treatment on teeth {{teeth}}",
+    "selectSeveral": "Select several",
+    "selectSeveralHint": "Click teeth to select them, then choose what to do (or Shift-click any time)"
   },
   "treatments": {
     "title": "Treatments",
@@ -1094,7 +1134,9 @@
     "templateNotFound": "Template not found",
     "categoryNameTaken": "A category with this name already exists",
     "categoryInUse": "Treatments still use this category; hide it instead",
-    "categoryNotFound": "Category not found"
+    "categoryNotFound": "Category not found",
+    "oneMobilityGrade": "A tooth has one mobility grade at a time",
+    "diagnosisNotFound": "Diagnosis not found"
   },
   "plans": {
     "tab": "Treatment plans",
@@ -2179,6 +2221,7 @@
     "forClinic": "For the whole clinic",
     "recordTitle": "Visit record",
     "dentistSignature": "Dentist signature",
-    "patientSignature": "Patient signature"
+    "patientSignature": "Patient signature",
+    "addIcd": "Add an ICD-10 code"
   }
 }

@@ -963,6 +963,24 @@ A patient with two finished visits by two dentists: visit 1 a filling (36) and a
 | TC-09 | Per visit / per tooth | Consultation on three teeth; filling on three teeth | Quantity 1; quantity 3 | PASS (e2e) |
 | TC-10 | Existing clinic | Start the API on an old database | Each clinic gets its 10 categories; names become Armenian (English kept for search); units set; planned chart work with the old English name follows; invoices unchanged | PASS (e2e + copy of the dev database) |
 | TC-11 | Phone | Treatments at 375px; plan item dialog at 375px | Cards with category, duration, price / unit; price, quantity and discount readable | PASS (browser) |
+
+## 42. F20 — chart and plans
+
+| ID | What to test | Steps | Expected | Status |
+|---|---|---|---|---|
+| CP-01 | Planned → plan | Chart: plan a crown on 16 with no draft plan | A draft «Ընթացիկ պլան» appears with the item; a second planned item joins it | PASS (e2e + browser) |
+| CP-02 | Plan picker | Plan from the form when the patient has two drafts | The newest is preselected; another can be chosen; non-draft plans are not offered | PASS (code review) |
+| CP-03 | Presented plan | Plan into a presented plan by id | Refused: `planNotEditable` | PASS (e2e) |
+| CP-04 | Planned dot | Tooth with an open planned item | A dot by its number; it goes once the item is done | PASS (e2e + browser) |
+| CP-05 | Drawings | Set crown, implant, root canal, residual root, impacted, missing | Each shows on the side drawing (filled crown, screw, canal lines, dashed crown, tilted tooth, faded cross) | PASS (browser) |
+| CP-06 | Marks | Fracture + periapical lesion + mobility II on 11 | Zigzag, circle at the root tip, "II"; two mobility grades refused | PASS (e2e + browser) |
+| CP-07 | Clearing surfaces | 26 with caries → residual root | Surfaces cleared | PASS (e2e) |
+| CP-08 | Several teeth | Select several, pick 18, 28, 38 → set missing | All three missing; the bar shows "3 teeth selected" | PASS (browser + e2e) |
+| CP-09 | Several: plan | Select 46 + 47 → plan a zirconia crown | One item on both teeth, quantity 2, 220,000 ֏, in the current plan | PASS (browser) |
+| CP-10 | Diagnosis | Drawer: add K02.1 by typing «դենտին»; resolve; remove | Listed with date and dentist; resolved greyed with a date; removed | PASS (browser + e2e) |
+| CP-11 | Diagnosis rules | Unknown code, tooth not on the chart, receptionist | 400, `toothNotInChart`, 403 | PASS (e2e) |
+| CP-12 | Visit note | Pick K02.1 then K04.5 under Diagnosis | Two lines added; the picker empties after each | PASS (browser) |
+| CP-13 | Migration | Old planned entries with no plan | Moved into one draft «Ընթացիկ պլան» per patient; runs once | PASS (e2e) |
 ---
 
 ## Known gaps (not bugs — not yet built)

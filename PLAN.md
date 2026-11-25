@@ -274,7 +274,7 @@ built from treatment entries. Reports come after billing because they read billi
 | F17 | ✅ Quick fixes: plan price × teeth, raw codes, typos and wording, Monday-first week, empty settings tab, own activity — built 2026-11-25, see below | Small things that look unfinished |
 | F18 | ✅ Tables and phone layout: actions never cut off, cards on phones — built 2026-11-25, see below | Actions hidden behind sideways scrolling |
 | F19 | ✅ Treatments in the clinic's language, Armenian default catalog with numbered codes, the clinic's own categories, price per tooth / jaw / visit — built 2026-11-26, see below | English name required, US codes |
-| F20 | Chart ↔ treatment plans as one, tooth drawings, several teeth at once, more conditions, ICD-10 — planned (review phase 2) | Two "planned" lists; abstract squares |
+| F20 | ✅ Chart: planned work always in a plan, tooth drawings, several teeth at once, new states and marks, ICD-10 diagnoses — built 2026-11-26, see below | Two "planned" lists; abstract squares |
 | F21 | Patient card: alerts, balance, quick actions; patient list columns and filters — planned (review phase 2) | Reception works from the card |
 | F22 | Invoices (discount, tooth, number prefix, send) and clinic setup (logo, ՀՎՀՀ, bank, staff invite links, breaks and holidays, setup checklist) — planned (review phase 2) | Documents and onboarding |
 
@@ -582,6 +582,46 @@ Decisions (agreed 2026-11-26): a treatment shows its name in the clinic's langua
 - [x] **Phone:** price, quantity and discount in the plan item dialog and the chart's treatment form no longer squeeze into one row on phones.
 - [x] Tests: `test/e2e/treatments-catalog.e2e-spec.ts` (5). One F15 test now picks a per-tooth item (the first catalogue item is a per-visit consultation). Browser walk in Armenian on a copy of the local dev database: the migration on 53 clinics (1,070 treatments, none left without a category or unit); the catalogue, edit dialog, category manager (add, move, hide, delete), a per-jaw plan item (16 + 26 → 1, + 36 → 2, 20,000 ֏) and cards at 375px.
 - [ ] Not built: pickers grouped by category; translations shown in the treatment list; a catalogue import from a spreadsheet; per-canal pricing for root canals (the default items are per number of canals)
+
+### F20 — Chart and plans — ✅ built 2026-11-26, branch `feat/f20-chart-plans` (stacked on F19)
+
+Decisions (agreed 2026-11-26): tooth drawings are a side view by tooth type plus the five-surface crown view; residual root and impacted are whole-tooth states, temporary filling a surface finding, fracture / periapical lesion / abrasion / mobility (I–III) marks that combine; ICD-10 diagnoses per tooth and in the visit note; several selected teeth can get a state, a mark, a diagnosis or one planned treatment.
+
+- [x] **Planned work is always in a plan.** Planning from the chart, the tooth drawer or the visit adds the item to a plan:
+  - the draft plan picked in the form;
+  - otherwise the patient's newest draft;
+  - otherwise a new draft «Ընթացիկ պլան» (titled in the clinic's language).
+  It is priced like a plan item; with no price given it takes the catalogue's. A presented or accepted plan can't take items (`planNotEditable`). An admin starting a new plan must name its dentist (`planDentistRequired`). A planned item can still be marked done straight from the chart.
+- [x] **Plan links:** the treatment list and the tooth drawer show which plan a planned item is in, with a link to it. The chart response now carries `plannedTeeth`, and those teeth get a dot by their number.
+- [x] **Migration** (`2026-11-planned-entries-into-plans`): planned chart work recorded before F20 (no plan) goes into one draft «Ընթացիկ պլան» per patient.
+- [x] **Tooth drawings** (`ToothSideView`): each tooth is drawn from the side by its type:
+  - incisor, canine, premolar; a molar with 3 roots in the upper jaw and 2 in the lower; the upper first premolar with 2 roots;
+  - roots point up in the upper jaw and down in the lower;
+  - drawn next to the five-surface crown view, on the chart (above or below it) and in the drawer.
+  States show on the drawing: a crown or bridge filled, a veneer band, a root canal line in each root, an implant's screw instead of the root, a residual root (crown outline only), an impacted tooth (lower in the bone, tilted, dashed), a missing tooth (faded, crossed).
+- [x] **New states and marks:**
+  - states: `residual_root` and `impacted` (they clear the surfaces, like missing / crown / implant);
+  - surface finding: `temporary` (temporary filling);
+  - marks (`conditions`, checked): fracture (zigzag), periapical lesion (circle at each root tip), abrasion (line on the edge), mobility I / II / III (the grade beside the root; one at a time, `oneMobilityGrade`).
+  Changing a tooth's state to missing, crown, residual root and the like clears its surfaces. The drawer has a Marks section, and the chart legend shows the marks and the planned dot.
+- [x] **Several teeth at once:** turn on "Select several", or Shift / Ctrl / ⌘-click teeth. A bar then shows the chosen teeth with four actions:
+  - set a state (`PATCH /dental-records/:patientId/teeth`);
+  - add a mark (a new mobility grade replaces the old one);
+  - add a diagnosis;
+  - plan a treatment on all of them (the treatment form, starting as planned, with the plan picker).
+- [x] **ICD-10 diagnoses (K00–K08)**, 68 codes in 9 blocks, with names in Armenian, Russian (МКБ-10) and English (`GET /dental-records/diagnosis-codes`).
+  - Each tooth has its own diagnoses: code, date, dentist and a note (`POST /dental-records/:patientId/diagnoses` on one or several teeth).
+  - A diagnosis can be marked resolved and made current again (`PATCH …/diagnoses/:id/resolve`), or removed when entered by mistake (`DELETE …/diagnoses/:id`, `diagnosisNotFound`).
+  - Only clinicians can change diagnoses.
+  - The picker searches by code or by any of the three names, grouped by block.
+  - The visit note's Diagnosis field has an "Add an ICD-10 code" picker that adds "K02.1 Դենտինի կարիես" as a line; the text stays free.
+- [x] Tests: `test/e2e/chart-plans.e2e-spec.ts` (5); the F19 migration test names a dentist for its planned item. Browser walk in Armenian as a dentist:
+  - several teeth: set missing, add fracture and mobility II, add a diagnosis, plan a zirconia crown on 46 + 47 (a new «Ընթացիկ պլան», 220,000 ֏, dots on the chart, plan link in the drawer);
+  - drawings of every new state and mark;
+  - diagnosis search, resolve, remove;
+  - ICD-10 lines in the visit note;
+  - 375px.
+- [ ] Not built: bridges drawn across teeth (each tooth is coloured on its own); a printed chart with the drawings; diagnoses on the invoice or the printed visit record; the whole chart doesn't grow on phones (it scales to fit, as before)
 
 ---
 

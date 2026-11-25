@@ -20,7 +20,8 @@ import { dentalRecordsActions } from '../../store/dental-records';
 import { treatmentsActions } from '../../store/treatments';
 import { staffActions } from '../../store/staff';
 import { useHttpState } from '../../hooks';
-import { Currency, ToothStatus, ToothSurface, Treatment, TreatmentEntryStatus } from '../../types';
+import api from '../../api/axios';
+import { Currency, ToothStatus, ToothSurface, Treatment, TreatmentEntryStatus, TreatmentPlan } from '../../types';
 import { staffRefId } from '../../utils/staff';
 import { toLocalDateString } from '../../utils/dates';
 import { catalogName } from '../../utils/appointments';
@@ -39,6 +40,8 @@ interface TreatmentEntryFormProps {
     visit?: VisitContext;
     /** F15: start with this catalogue treatment picked (a treatment booked for the visit). */
     initialTreatmentId?: string;
+    /** F20: start as planned (adding to a plan from several selected teeth). */
+    defaultStatus?: TreatmentEntryStatus;
 }
 
 export interface VisitContext {
@@ -62,6 +65,7 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
     onSaved,
     visit,
     initialTreatmentId,
+    defaultStatus = 'done',
 }) => {
     const { t } = useTranslation();
     const dispatch = useDispatch();
@@ -77,7 +81,10 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
 
     const [picked, setPicked] = useState<Treatment | null>(null);
     const [treatmentName, setTreatmentName] = useState('');
-    const [status, setStatus] = useState<TreatmentEntryStatus>('done');
+    const [status, setStatus] = useState<TreatmentEntryStatus>(defaultStatus);
+    /** F20: the draft plan planned work joins; none means the server makes a new "Current plan". */
+    const [planId, setPlanId] = useState('');
+    const [drafts, setDrafts] = useState<TreatmentPlan[]>([]);
     const [teeth, setTeeth] = useState<number[]>(initialTeeth);
     const [surfaces, setSurfaces] = useState<ToothSurface[]>(defaultSurfaces);
     const [resultStatus, setResultStatus] = useState<ToothStatus | ''>('');
@@ -107,7 +114,7 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
     const reset = () => {
         setPicked(null);
         setTreatmentName('');
-        setStatus('done');
+        setStatus(defaultStatus);
         setTeeth(initialTeeth);
         setSurfaces(defaultSurfaces);
         setResultStatus('');
@@ -119,6 +126,24 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
         setNotes('');
         setNameError(false);
     };
+
+    // F20: the patient's draft plans, newest first, when planning.
+    useEffect(() => {
+        if (status !== 'planned') return;
+        let alive = true;
+        api.get('/treatment-plans', { params: { patientId, status: 'draft' } })
+            .then((res) => {
+                const body = res.data?.data ?? res.data;
+                const list: TreatmentPlan[] = Array.isArray(body) ? body : body?.data ?? [];
+                if (!alive) return;
+                setDrafts(list);
+                setPlanId((current) => (list.some((p) => p._id === current) ? current : list[0]?._id ?? ''));
+            })
+            .catch(() => alive && setDrafts([]));
+        return () => {
+            alive = false;
+        };
+    }, [status, patientId, success]);
 
     // The form follows the tooth the drawer is showing.
     useEffect(reset, [initialTeeth.join()]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -174,6 +199,7 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                     notes: notes.trim() || undefined,
                     // Done in the visit: it belongs to it (and is billed with it).
                     appointmentId: visit && status === 'done' ? visit.appointmentId : undefined,
+                    planId: status === 'planned' && planId ? planId : undefined,
                     cost: Number.isFinite(parsedCost) ? parsedCost : undefined,
                     quantity: Number.isInteger(Number(quantity)) && Number(quantity) >= 1 ? Number(quantity) : undefined,
                     currency: parsedCost !== undefined ? currency : undefined,
@@ -196,6 +222,32 @@ const TreatmentEntryForm: React.FC<TreatmentEntryFormProps> = ({
                     <ToggleButton value="planned">{t('dental.planned')}</ToggleButton>
                 </ToggleButtonGroup>
             </Grid>
+
+            {status === 'planned' && (
+                <Grid item xs={12}>
+                    {drafts.length ? (
+                        <TextField
+                            select
+                            fullWidth
+                            size="small"
+                            label={t('dental.plan')}
+                            value={planId}
+                            onChange={(e) => setPlanId(e.target.value)}
+                            helperText={t('dental.planDraftsOnly')}
+                        >
+                            {drafts.map((p) => (
+                                <MenuItem key={p._id} value={p._id}>
+                                    {p.title}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                    ) : (
+                        <Typography variant="body2" color="text.secondary">
+                            {t('dental.newCurrentPlan')}
+                        </Typography>
+                    )}
+                </Grid>
+            )}
 
             <Grid item xs={12}>
                 <Autocomplete

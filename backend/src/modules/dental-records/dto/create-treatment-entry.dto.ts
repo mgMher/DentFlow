@@ -33,6 +33,13 @@ export class CreateTreatmentEntryDto {
     @IsInt({ each: true })
     teeth?: number[];
 
+    @ApiPropertyOptional({
+        description: "F20: for a planned entry, the patient's draft plan it joins. Defaults to their newest draft, else a new \"Current plan\".",
+    })
+    @IsOptional()
+    @IsMongoId()
+    planId?: string;
+
     @ApiProperty({ example: 'Composite Filling' })
     @Trim()
     @IsNotEmpty()

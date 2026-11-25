@@ -42,7 +42,7 @@
     "requiredFieldsHint": "* նշված դաշտերը պարտադիր են",
     "notProvided": "Նշված չէ",
     "retry": "Կրկին փորձել",
-    "noResults": "Համընկնումներ չկան",
+    "noResults": "Ոչինչ չի գտնվել",
     "typeToSearch": "Որոնելու համար մուտքագրեք անուն կամ հեռախոս",
     "none": "Չկա",
     "previous": "Նախորդ",
@@ -413,13 +413,16 @@
       "bridge": "Կմ",
       "implant": "Իմ",
       "missing": "Բց",
-      "healthy": ""
+      "healthy": "",
+      "residual_root": "Ար",
+      "impacted": "Ռտ"
     },
     "surface": {
       "decayed": "Կարիես",
       "filled": "Լցոն",
       "sealant": "Հերմետիկ",
-      "sound": "Առողջ"
+      "sound": "Առողջ",
+      "temporary": "Ժամանակավոր լցոն"
     },
     "mixedChart": "Խառը ատամնաշար",
     "primaryTooth": "Կաթնատամ",
@@ -428,7 +431,44 @@
     "successorErupted": "Ծկթել է մշտական {{tooth}} ատամը",
     "undoEruption": "Չեղարկել. դեռ չի ծկթել",
     "undoEruptionBack": "Չեղարկել. վերադարձնել {{tooth}} կաթնատամը",
-    "legendPrimary": "կաթնատամ (դրա փոխարինող մշտական ատամը դեռ չի ծկթել)"
+    "legendPrimary": "կաթնատամ (դրա փոխարինող մշտական ատամը դեռ չի ծկթել)",
+    "residualRoot": "Մնացած արմատ",
+    "impacted": "Ռետենցված",
+    "marks": {
+      "fracture": "Կոտրվածք",
+      "periapical_lesion": "Պերիապիկալ օջախ",
+      "abrasion": "Աբրազիա (մաշվածություն)",
+      "mobility_1": "Շարժունություն I",
+      "mobility_2": "Շարժունություն II",
+      "mobility_3": "Շարժունություն III"
+    },
+    "marksTitle": "Նշաններ",
+    "mobility": "Շարժունություն",
+    "mobilityNone": "Չկա",
+    "mobilityLegend": "Շարժունություն (I–III)",
+    "hasPlanned": "Պլանավորված աշխատանք",
+    "diagnosis": "Ախտորոշում (ՀՄԴ-10)",
+    "diagnoses": "Ախտորոշումներ",
+    "noDiagnoses": "Ախտորոշումներ դեռ չկան",
+    "addDiagnosis": "Ավելացնել ախտորոշում",
+    "resolvedOn": "Լուծված է {{date}}",
+    "resolveDiagnosis": "Նշել լուծված",
+    "reopenDiagnosis": "Կրկին ընթացիկ դարձնել",
+    "removeDiagnosis": "Ջնջել (սխալմամբ է ավելացվել)",
+    "inPlan": "Պլանում՝",
+    "plan": "Պլան",
+    "planDraftsOnly": "Նոր բուժումներ կարելի է ավելացնել միայն սևագիր պլաններին",
+    "newCurrentPlan": "Դրա համար կստեղծվի նոր սևագիր պլան՝ «Ընթացիկ պլան»։",
+    "teethSelected_one": "Ընտրված է {{count}} ատամ՝ {{teeth}}",
+    "teethSelected_other": "Ընտրված է {{count}} ատամ՝ {{teeth}}",
+    "setState": "Նշել վիճակը",
+    "addMark": "Ավելացնել նշան",
+    "planTreatment": "Պլանավորել բուժում",
+    "clearSelection": "Չեղարկել",
+    "addDiagnosisTo": "Ախտորոշում {{teeth}} ատամների համար",
+    "planTreatmentOn": "Պլանավորել բուժում {{teeth}} ատամների վրա",
+    "selectSeveral": "Ընտրել մի քանիսը",
+    "selectSeveralHint": "Սեղմեք ատամների վրա՝ ընտրելու համար, ապա ընտրեք գործողությունը (կամ Shift+սեղմում ցանկացած պահի)"
   },
   "treatments": {
     "title": "Բուժումներ",
@@ -1094,7 +1134,9 @@
     "templateNotFound": "Ձևանմուշը չի գտնվել",
     "categoryNameTaken": "Այս անունով կատեգորիա արդեն կա",
     "categoryInUse": "Այս կատեգորիան դեռ օգտագործվում է բուժումներում․ թաքցրեք այն",
-    "categoryNotFound": "Կատեգորիան չի գտնվել"
+    "categoryNotFound": "Կատեգորիան չի գտնվել",
+    "oneMobilityGrade": "Ատամն ունի շարժունության միայն մեկ աստիճան",
+    "diagnosisNotFound": "Ախտորոշումը չի գտնվել"
   },
   "plans": {
     "tab": "Բուժման պլաններ",
@@ -2179,6 +2221,7 @@
     "forClinic": "Ամբողջ կլինիկայի համար",
     "recordTitle": "Այցի գրառում",
     "dentistSignature": "Բժշկի ստորագրություն",
-    "patientSignature": "Պացիենտի ստորագրություն"
+    "patientSignature": "Պացիենտի ստորագրություն",
+    "addIcd": "Ավելացնել ՀՄԴ-10 կոդ"
   }
 }

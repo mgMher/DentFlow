@@ -1,6 +1,7 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, Types } from 'mongoose';
+import { runOnce } from 'src/common/migrations/run-once';
 import { Role } from 'src/common/decorators';
 import { ClinicRefsService } from 'src/common/clinic-refs';
 import { addDays, Currency, errorBody, roundMinor, toClinicDateString, toMajor, toMinor } from 'src/common/utils';
@@ -18,6 +19,7 @@ import { isFdiTooth } from './tooth-numbering';
 import {
     AcceptTreatmentPlanDto,
     CloseTreatmentPlanDto,
+    CreateTreatmentEntryDto,
     CreateTreatmentPlanDto,
     DuplicateTreatmentPlanDto,
     PresentTreatmentPlanDto,
@@ -91,14 +93,125 @@ export const summarize = (status: TreatmentPlanStatus, items: ItemMoney[], curre
  * patient as an estimate, accepted item by item, then done and billed through
  * the ordinary treatment entries.
  */
+/** F20: the plan that chart-planned work goes into when none is chosen. */
+const CURRENT_PLAN_TITLE: Record<string, string> = { hy: 'Ընթացիկ պլան', ru: 'Текущий план', en: 'Current plan' };
+
 @Injectable()
-export class TreatmentPlansService {
+export class TreatmentPlansService implements OnModuleInit {
+    private readonly logger = new Logger(TreatmentPlansService.name);
+
     constructor(
         @InjectModel(TreatmentPlan.name) private readonly planModel: Model<TreatmentPlanDocument>,
         @InjectModel(TreatmentEntry.name) private readonly entryModel: Model<TreatmentEntryDocument>,
         private readonly clinicRefs: ClinicRefsService,
         private readonly records: DentalRecordsService,
+        @InjectConnection() private readonly connection: Connection,
     ) {}
+
+    async onModuleInit(): Promise<void> {
+        await runOnce(this.connection, '2026-11-planned-entries-into-plans', this.logger, () => this.movePlannedIntoPlans());
+    }
+
+    /**
+     * F20: every planned item belongs to a plan. Planned chart work recorded
+     * before (no plan) goes into one draft "Current plan" per patient, with
+     * the dentist of its first item.
+     */
+    async movePlannedIntoPlans(): Promise<number> {
+        const loose = await this.entryModel
+            .find({ status: TreatmentEntryStatus.PLANNED, voidedAt: null, planId: null })
+            .sort({ date: 1, _id: 1 })
+            .select('clinicId patientId dentistId createdBy')
+            .lean();
+        const groups = new Map<string, typeof loose>();
+        for (const e of loose) {
+            const key = `${e.clinicId}:${e.patientId}`;
+            groups.set(key, [...(groups.get(key) ?? []), e]);
+        }
+        for (const items of groups.values()) {
+            const first = items[0];
+            const { currency, language } = await this.clinicRefs.localeOf(first.clinicId);
+            const now = new Date();
+            const plan = await this.planModel.create({
+                clinicId: first.clinicId,
+                patientId: first.patientId,
+                title: CURRENT_PLAN_TITLE[language] ?? CURRENT_PLAN_TITLE.hy,
+                dentistId: first.dentistId,
+                currency,
+                createdBy: first.createdBy ?? first.dentistId,
+                history: [{ action: TreatmentPlanAction.CREATED, at: now, by: first.createdBy ?? first.dentistId }],
+            });
+            await this.entryModel.updateMany(
+                { _id: { $in: items.map((i) => i._id) } },
+                { $set: { planId: plan._id, currency, stage: 1, discount: 0 } },
+            );
+        }
+        return loose.length;
+    }
+
+    /**
+     * F20: work planned from the chart joins a plan: the one named (a draft of
+     * this patient), else the patient's newest draft, else a new draft
+     * "Current plan". Priced like a plan item (the catalogue price when none is given).
+     */
+    async addPlannedFromChart(
+        clinicId: Types.ObjectId,
+        patientId: Types.ObjectId,
+        userId: Types.ObjectId,
+        role: Role,
+        dto: CreateTreatmentEntryDto,
+    ) {
+        await this.clinicRefs.assertPatient(clinicId, patientId);
+        let planId: Types.ObjectId;
+        if (dto.planId) {
+            const named = await this.planModel.exists({ _id: oid(dto.planId), clinicId, patientId });
+            if (!named) throw this.notFound();
+            planId = oid(dto.planId);
+        } else {
+            const draft = await this.planModel
+                .findOne({ clinicId, patientId, status: S.DRAFT })
+                .sort({ updatedAt: -1, _id: -1 })
+                .select('_id')
+                .lean();
+            if (draft) planId = draft._id as Types.ObjectId;
+            else {
+                const { language } = await this.clinicRefs.localeOf(clinicId);
+                const created = await this.create(clinicId, userId, role, {
+                    patientId: String(patientId),
+                    title: CURRENT_PLAN_TITLE[language] ?? CURRENT_PLAN_TITLE.hy,
+                    dentistId: dto.dentistId,
+                });
+                planId = created._id as Types.ObjectId;
+            }
+        }
+        const plan = await this.touchDraft(clinicId, planId);
+        const catalogue = dto.cost === undefined && dto.treatmentId ? await this.clinicRefs.getTreatment(clinicId, dto.treatmentId) : null;
+        const fields = await this.itemFields(clinicId, plan, {
+            teeth: dto.teeth,
+            treatmentId: dto.treatmentId,
+            treatmentName: dto.treatmentName,
+            surfaces: dto.surfaces,
+            resultStatus: dto.resultStatus,
+            dentistId: dto.dentistId,
+            cost: dto.cost ?? catalogue?.price?.amount ?? 0,
+            quantity: dto.quantity,
+            notes: dto.notes,
+        });
+        const entry = await this.entryModel.create({
+            ...fields,
+            clinicId,
+            patientId,
+            planId,
+            status: TreatmentEntryStatus.PLANNED,
+            date: dto.date ? new Date(dto.date) : new Date(),
+            createdBy: userId,
+        });
+        return entry.populate([
+            { path: 'dentistId', select: 'firstName lastName' },
+            { path: 'createdBy', select: 'firstName lastName' },
+            { path: 'planId', select: 'title status' },
+        ]);
+    }
 
     async findAll(clinicId: Types.ObjectId, query: QueryTreatmentPlansDto) {
         await this.clinicRefs.assertPatient(clinicId, query.patientId);

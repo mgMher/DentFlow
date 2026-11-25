@@ -28,6 +28,10 @@ const COMPLETE_ENTRY = 'COMPLETE_ENTRY';
 const VOID_ENTRY = 'VOID_ENTRY';
 const GET_ENTRIES = 'GET_ENTRIES';
 const GET_ENTRIES_SUCCESS = 'GET_ENTRIES_SUCCESS';
+const UPDATE_TEETH = 'UPDATE_TEETH';
+const ADD_DIAGNOSIS = 'ADD_DIAGNOSIS';
+const RESOLVE_DIAGNOSIS = 'RESOLVE_DIAGNOSIS';
+const REMOVE_DIAGNOSIS = 'REMOVE_DIAGNOSIS';
 
 export interface EntriesQuery {
     patientId: string;
@@ -41,6 +45,8 @@ export interface ToothUpdate {
     toothNumber: number;
     status?: ToothStatus;
     surfaces?: SurfaceState[];
+    /** F20: replaces the tooth's marks. */
+    conditions?: string[];
     notes?: string;
 }
 
@@ -60,6 +66,8 @@ export interface NewTreatmentEntry {
     currency?: string;
     /** F15: the visit it was done in. */
     appointmentId?: string;
+    /** F20: a planned entry joins this draft plan (default: the newest draft, else a new "Current plan"). */
+    planId?: string;
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────
@@ -77,6 +85,11 @@ export const dentalRecordsActions = {
     completeEntry: (payload: { patientId: string; entryId: string }) => ({ type: COMPLETE_ENTRY, payload }),
     voidEntry: (payload: { patientId: string; entryId: string; reason: string }) => ({ type: VOID_ENTRY, payload }),
     getEntries: (payload: EntriesQuery) => ({ type: GET_ENTRIES, payload }),
+    /** F20: several teeth at once (a state, marks). */
+    updateTeeth: (payload: { patientId: string; teeth: ToothUpdate[] }) => ({ type: UPDATE_TEETH, payload }),
+    addDiagnosis: (payload: { patientId: string; teeth: number[]; code: string; notes?: string }) => ({ type: ADD_DIAGNOSIS, payload }),
+    resolveDiagnosis: (payload: { patientId: string; diagnosisId: string; resolved: boolean }) => ({ type: RESOLVE_DIAGNOSIS, payload }),
+    removeDiagnosis: (payload: { patientId: string; diagnosisId: string }) => ({ type: REMOVE_DIAGNOSIS, payload }),
 };
 
 // ── Service ───────────────────────────────────────────────────────────────────
@@ -100,6 +113,10 @@ const service = {
         api.patch(`${base(patientId)}/treatment-entry/${entryId}/void`, { reason }),
     getEntries: ({ patientId, ...params }: EntriesQuery) =>
         api.get(`${base(patientId)}/treatment-history`, { params }),
+    updateTeeth: (patientId: string, teeth: ToothUpdate[]) => api.patch(`${base(patientId)}/teeth`, { teeth }),
+    addDiagnosis: (patientId: string, data: { teeth: number[]; code: string; notes?: string }) => api.post(`${base(patientId)}/diagnoses`, data),
+    resolveDiagnosis: (patientId: string, id: string, resolved: boolean) => api.patch(`${base(patientId)}/diagnoses/${id}/resolve`, { resolved }),
+    removeDiagnosis: (patientId: string, id: string) => api.delete(`${base(patientId)}/diagnoses/${id}`),
 };
 
 const unwrap = (res: any) => res.data?.data ?? res.data;
@@ -220,6 +237,24 @@ function* entryWriteSaga(action: any) {
     if (res) yield call(refreshAfterChange, patientId);
 }
 
+/** F20: writes that answer with the chart; the open tooth's timeline follows. */
+function* chartWriteSaga(action: any) {
+    const p = action.payload;
+    const request = {
+        [UPDATE_TEETH]: () => service.updateTeeth(p.patientId, p.teeth),
+        [ADD_DIAGNOSIS]: () => service.addDiagnosis(p.patientId, { teeth: p.teeth, code: p.code, notes: p.notes }),
+        [RESOLVE_DIAGNOSIS]: () => service.resolveDiagnosis(p.patientId, p.diagnosisId, p.resolved),
+        [REMOVE_DIAGNOSIS]: () => service.removeDiagnosis(p.patientId, p.diagnosisId),
+    }[action.type as string] as () => Promise<any>;
+    const res: AxiosResponse | null = yield call(write, action, 'errors.updateTooth', request);
+    if (!res) return;
+    yield put({ type: GET_CHART_SUCCESS, payload: unwrap(res) });
+    const state: DentalRecordsState = yield select((s: any) => s.dentalRecords);
+    if (state.toothHistory && state.toothHistory.patientId === p.patientId) {
+        yield put({ type: GET_TOOTH_HISTORY, payload: { patientId: p.patientId, toothNumber: state.toothHistory.toothNumber } });
+    }
+}
+
 function* getEntriesSaga(action: any) {
     const query: EntriesQuery = action.payload;
     yield call(read, action, 'errors.loadHistory', () => service.getEntries(query), (data) => ({
@@ -238,6 +273,7 @@ export function* watchDentalRecords() {
     yield takeLatest(COMPLETE_ENTRY, entryWriteSaga);
     yield takeLatest(VOID_ENTRY, entryWriteSaga);
     yield takeLatest(GET_ENTRIES, getEntriesSaga);
+    for (const type of [UPDATE_TEETH, ADD_DIAGNOSIS, RESOLVE_DIAGNOSIS, REMOVE_DIAGNOSIS]) yield takeLatest(type, chartWriteSaga);
 }
 
 // ── Reducer ───────────────────────────────────────────────────────────────────

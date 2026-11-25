@@ -145,7 +145,7 @@ describe('Treatment catalogue (e2e)', () => {
         ]);
         const p = await t.addPatient(M.token, 'Legacy');
         const entry = (
-            await t.api.post(`/dental-records/${p._id}/treatment-entry`, M.token, { treatmentId: String(insertedIds[0]), treatmentName: 'Tooth Filling', status: 'planned', teeth: [36], cost: 15000 })
+            await t.api.post(`/dental-records/${p._id}/treatment-entry`, M.token, { treatmentId: String(insertedIds[0]), treatmentName: 'Tooth Filling', status: 'planned', teeth: [36], cost: 15000, dentistId: (await t.addStaff(M, 'dentist', 'LegacyDoc')).authId })
         ).data;
 
         await t.app.get(TreatmentsService).migrateToClinicCatalog();

@@ -43,12 +43,13 @@ export class ClinicRefsService {
         return (await this.localeOf(clinicId)).timezone;
     }
 
-    /** Timezone and the one currency the clinic bills in (D3). */
-    async localeOf(clinicId: Id): Promise<{ timezone: string; currency: Currency }> {
-        const clinic = await this.clinicModel.findById(toObjectId(clinicId)).select('timezone currency').lean();
+    /** Timezone, the one currency the clinic bills in (D3) and its language. */
+    async localeOf(clinicId: Id): Promise<{ timezone: string; currency: Currency; language: string }> {
+        const clinic = await this.clinicModel.findById(toObjectId(clinicId)).select('timezone currency language').lean();
         return {
             timezone: clinic?.timezone || DEFAULT_CLINIC_TIMEZONE,
             currency: (clinic?.currency as Currency) || Currency.AMD,
+            language: (clinic?.language as string) || 'hy',
         };
     }
 

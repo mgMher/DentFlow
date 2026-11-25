@@ -151,7 +151,18 @@ const PatientTreatmentsTab: React.FC<{ patientId: string }> = ({ patientId }) =>
             card: 'status',
             render: (entry) => {
                 const state = entryState(entry);
-                return <StatusChip status={state} label={t(`dental.${state}`)} />;
+                const plan = entry.planId && typeof entry.planId === 'object' ? entry.planId : null;
+                return (
+                    <>
+                        <StatusChip status={state} label={t(`dental.${state}`)} />
+                        {/* F20: planned work always sits in a plan. */}
+                        {plan && state === 'planned' && (
+                            <Typography variant="caption" component="div" sx={{ mt: 0.5, whiteSpace: 'nowrap' }}>
+                                <RouterLink to={`/patients/${patientId}/plans/${plan._id}`}>{plan.title}</RouterLink>
+                            </Typography>
+                        )}
+                    </>
+                );
             },
         },
     ];

@@ -1,4 +1,4 @@
-import { ChartType, PriceUnit, SurfaceState, SurfaceStatus, ToothStatus, ToothSurface, TreatmentEntry } from '../types';
+import { ChartType, PriceUnit, SurfaceState, ToothCondition, SurfaceStatus, ToothStatus, ToothSurface, TreatmentEntry } from '../types';
 
 /**
  * Everything the chart screens share: FDI numbering (D1), how teeth are laid
@@ -110,10 +110,37 @@ export const surfacesOf = (tooth: number): ToothSurface[] => {
 
 export const TOOTH_STATUSES: ToothStatus[] = [
     'healthy', 'decayed', 'needs_treatment', 'filled', 'root_canal',
-    'crown', 'veneer', 'bridge', 'implant', 'missing',
+    'crown', 'veneer', 'bridge', 'implant', 'missing', 'residual_root', 'impacted',
 ];
 
-export const SURFACE_STATUSES: SurfaceStatus[] = ['decayed', 'filled', 'sealant'];
+export const SURFACE_STATUSES: SurfaceStatus[] = ['decayed', 'filled', 'temporary', 'sealant'];
+
+/** F20: marks a tooth can carry together; mobility is one grade (I–III). */
+export const TOOTH_MARKS: ToothCondition[] = ['fracture', 'periapical_lesion', 'abrasion'];
+export const MOBILITY_GRADES: ToothCondition[] = ['mobility_1', 'mobility_2', 'mobility_3'];
+export const isMobility = (c: string) => c.startsWith('mobility_');
+export const conditionKey = (c: string) => `dental.marks.${c}`;
+/** Marks the app knows; older free-text conditions are ignored on the chart. */
+export const knownMarks = (conditions: string[] = []) =>
+    conditions.filter((c): c is ToothCondition => TOOTH_MARKS.includes(c as ToothCondition) || MOBILITY_GRADES.includes(c as ToothCondition));
+
+/** F20: what the side drawing is shaped like. */
+export type ToothType = 'incisor' | 'canine' | 'premolar' | 'molar';
+export const toothType = (tooth: number): ToothType => {
+    const position = tooth % 10;
+    if (position <= 2) return 'incisor';
+    if (position === 3) return 'canine';
+    // Primary 4 and 5 are molars.
+    if (isPrimaryTooth(tooth)) return 'molar';
+    return position <= 5 ? 'premolar' : 'molar';
+};
+/** Roots seen from the side: upper molars 3, lower molars and upper first premolars 2, the rest 1. */
+export const rootCount = (tooth: number): 1 | 2 | 3 => {
+    const type = toothType(tooth);
+    if (type === 'molar') return isUpperTooth(tooth) ? 3 : 2;
+    if (type === 'premolar' && isUpperTooth(tooth) && tooth % 10 === 4) return 2;
+    return 1;
+};
 
 export const toothStatusKey = (status: ToothStatus) =>
     ({
@@ -127,6 +154,8 @@ export const toothStatusKey = (status: ToothStatus) =>
         decayed: 'dental.decayed',
         bridge: 'dental.bridge',
         veneer: 'dental.veneer',
+        residual_root: 'dental.residualRoot',
+        impacted: 'dental.impacted',
     })[status] ?? status;
 
 /** One-or-two-letter mark drawn on the tooth, so the chart does not rely on colour alone. */
@@ -152,13 +181,19 @@ export const TOOTH_STATUS_COLORS: Record<ToothStatus, string> = {
     bridge: '#4C51BF',
     implant: '#805AD5',
     missing: '#A0AEC0',
+    residual_root: '#9C4221',
+    impacted: '#718096',
 };
 
 export const SURFACE_STATUS_COLORS: Record<SurfaceStatus, string> = {
     decayed: '#E53E3E',
     filled: '#3182CE',
+    temporary: '#ECC94B',
     sealant: '#48BB78',
 };
+
+/** F20: colours of the marks drawn on the tooth. */
+export const MARK_COLORS = { fracture: '#C53030', periapical_lesion: '#E53E3E', abrasion: '#975A16', mobility: '#2B6CB0' };
 
 /** `voided` wins over the stored planned/done status. */
 export const entryState = (entry: Pick<TreatmentEntry, 'status' | 'voidedAt'>) =>
