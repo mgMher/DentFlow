@@ -275,7 +275,7 @@ built from treatment entries. Reports come after billing because they read billi
 | F18 | ✅ Tables and phone layout: actions never cut off, cards on phones — built 2026-11-25, see below | Actions hidden behind sideways scrolling |
 | F19 | ✅ Treatments in the clinic's language, Armenian default catalog with numbered codes, the clinic's own categories, price per tooth / jaw / visit — built 2026-11-26, see below | English name required, US codes |
 | F20 | ✅ Chart: planned work always in a plan, tooth drawings, several teeth at once, new states and marks, ICD-10 diagnoses — built 2026-11-26, see below | Two "planned" lists; abstract squares |
-| F21 | Patient card: alerts, balance, quick actions; patient list columns and filters — planned (review phase 2) | Reception works from the card |
+| F21 | ✅ Patient card (balance, next / last visit, treating dentist, quick actions) and patient list (age, balance, next visit, filters: debt, recall, birthday, dentist; admin export) — built 2026-11-26, see below | Reception works from the card |
 | F22 | Invoices (discount, tooth, number prefix, send) and clinic setup (logo, ՀՎՀՀ, bank, staff invite links, breaks and holidays, setup checklist) — planned (review phase 2) | Documents and onboarding |
 
 ### F1 — Treatment plans — ✅ built 2026-11-12, branch `feat/f1-treatment-plans`
@@ -622,6 +622,46 @@ Decisions (agreed 2026-11-26): tooth drawings are a side view by tooth type plus
   - ICD-10 lines in the visit note;
   - 375px.
 - [ ] Not built: bridges drawn across teeth (each tooth is coloured on its own); a printed chart with the drawings; diagnoses on the invoice or the printed visit record; the whole chart doesn't grow on phones (it scales to fit, as before)
+
+### F21 — Patient card and list — ✅ built 2026-11-26, branch `feat/f21-patient-card` (stacked on F20)
+
+Decisions (agreed 2026-11-26): a treating dentist on the patient, filled by the first completed visit when empty; the recall list is "last visit 6+ months ago and nothing booked" (never-seen patients left out); birthday filter today / this week / this month; only admins export, and each export is logged.
+
+- [x] **Treating dentist** (`Patient.dentistId`):
+  - set on the patient form or on the card, and checked to be one of the clinic's dentists;
+  - `null` clears it;
+  - when a visit is completed and the patient has none, that visit's dentist fills it; a later visit with someone else doesn't change it;
+  - shown with the name on the card and in the list.
+- [x] **Card header** (`GET /patients/:id/summary`), below the allergy alert:
+  - balance: open invoices less money on account. "Owes 70,000 ֏" in red, "In credit" in green, "Settled" otherwise; links to the Billing tab; hidden from assistants;
+  - the next visit with its dentist (links to the visit);
+  - the last visit;
+  - the treating dentist (editable inline).
+  Quick actions:
+  - **Book a visit**: the booking form with the patient and treating dentist filled in;
+  - **Invoice**: `/billing/new?patientId=…`;
+  - **Take payment**: the payment dialog on the patient's account;
+  - **Call**: a `tel:` link.
+- [x] **Patient list:**
+  - each row from `GET /patients` now carries `nextVisit` and, for billing viewers, `balance` and `currency`;
+  - columns: name, age, phone, balance, next visit, last visit, treating dentist, status; email and gender moved to the card;
+  - cards on phones show age, phone, balance, next and last visit.
+- [x] **Filters** (query `dentistId`, `debt`, `recall`, `birthday`):
+  - treating dentist;
+  - "Owes money" (net debt > 0; billing viewers only, ignored for assistants);
+  - "Not seen for 6+ months" (recall);
+  - birthday today / this week (next 7 days) / this month, on the clinic's calendar; the age column then shows "turns 41";
+  - a Reset chip.
+- [x] **Export** (`GET /patients/export`, admins only, up to 5000 rows):
+  - the whole filtered list to Excel or CSV, with name, age, date of birth, phone, email, balance, next visit, last visit, treating dentist and status;
+  - every export is written to the audit log ("Exported the patient list") with the row count and the filters.
+- [x] Tests: `test/e2e/patient-card.e2e-spec.ts` (5). Browser walk in Armenian as admin:
+  - list columns;
+  - debt, recall and this-week birthday filters;
+  - Excel export and its audit entry (8 rows);
+  - card summary, book (prefilled), take payment, call;
+  - 375px for the card and list.
+- [ ] Not built: sorting by balance or next visit; a "never visited" recall list; SMS / Telegram greetings from the birthday list; picking the export's columns
 
 ---
 

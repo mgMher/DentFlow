@@ -214,7 +214,29 @@
       "phoneTaken": "Этот номер уже есть у пациента:",
       "useThis": "Выбрать этого пациента",
       "create": "Добавить и выбрать"
-    }
+    },
+    "balance": "Баланс",
+    "nextVisit": "Следующий визит",
+    "treatingDentist": "Лечащий врач",
+    "treatingDentistHint": "Если не указан, заполняется по первому визиту",
+    "anyDentist": "Любой врач",
+    "noDentist": "Не указан",
+    "birthday": "День рождения",
+    "birthdayAny": "Любой день",
+    "birthdayToday": "Сегодня",
+    "birthdayWeek": "На этой неделе",
+    "birthdayMonth": "В этом месяце",
+    "filterDebt": "Есть долг",
+    "filterRecall": "Не был 6+ месяцев",
+    "turns": "исполнится {{age}}",
+    "owes": "Долг {{amount}}",
+    "inCredit": "Аванс {{amount}}",
+    "settled": "Долга нет",
+    "notBooked": "Не записан",
+    "bookVisit": "Записать на приём",
+    "bill": "Счёт",
+    "takePayment": "Принять оплату",
+    "call": "Позвонить"
   },
   "appointments": {
     "title": "Записи",
@@ -1620,7 +1642,8 @@
         "updateStatus": "Изменил(а) статус пациента",
         "addGuardian": "Добавил(а) родителя или опекуна",
         "updateGuardian": "Изменил(а) данные родителя или опекуна",
-        "removeGuardian": "Удалил(а) родителя или опекуна"
+        "removeGuardian": "Удалил(а) родителя или опекуна",
+        "exportList": "Выгрузил список пациентов"
       },
       "reminders": {
         "updateSettings": "Изменил(а) настройки напоминаний",
@@ -1747,7 +1770,7 @@
       "surfaces": "Поверхности",
       "startTime": "Начало",
       "endTime": "Конец",
-      "dentistId": "Стоматолог",
+      "dentistId": "Лечащий врач",
       "treatmentRoomId": "Кабинет",
       "title": "Название",
       "treatmentIds": "Услуги",

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import {
+    MenuItem,
     Box,
     Card,
     CardContent,
@@ -18,6 +19,10 @@ import {
 import { ArrowBack as BackIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useForm, Controller } from 'react-hook-form';
+import { useDispatch, useSelector } from 'react-redux';
+import { RootState } from '../../store';
+import { staffActions } from '../../store/staff';
+import { staffRefId } from '../../utils/staff';
 import { PageHeader, ChipInput, PhotoUpload, DuplicatePatientWarning } from '../../components/ui';
 import { usePermission } from '../../hooks';
 import { getInitials } from '../../utils/formatters';
@@ -62,6 +67,11 @@ const PatientEditor: React.FC<PatientFormProps> = ({
     onGuardiansChange,
 }) => {
     const { t } = useTranslation();
+    const dispatch = useDispatch();
+    const dentists = useSelector((state: RootState) => state.staff.dentists);
+    useEffect(() => {
+        if (!dentists.length) dispatch(staffActions.getDentists());
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
     const can = usePermission();
     const canEditClinical = can('editClinicalRecords');
 
@@ -288,6 +298,29 @@ const PatientEditor: React.FC<PatientFormProps> = ({
                                                 <FormHelperText>{errors.gender.message}</FormHelperText>
                                             )}
                                         </FormControl>
+                                    )}
+                                />
+                            </Grid>
+                            <Grid item xs={12} sm={6}>
+                                <Controller
+                                    name="dentistId"
+                                    control={control}
+                                    render={({ field }) => (
+                                        <TextField
+                                            {...field}
+                                            select
+                                            fullWidth
+                                            size="small"
+                                            label={t('patients.treatingDentist')}
+                                            helperText={t('patients.treatingDentistHint')}
+                                        >
+                                            <MenuItem value="">{t('patients.noDentist')}</MenuItem>
+                                            {dentists.map((d) => (
+                                                <MenuItem key={d._id} value={staffRefId(d)}>
+                                                    {d.lastName} {d.firstName}
+                                                </MenuItem>
+                                            ))}
+                                        </TextField>
                                     )}
                                 />
                             </Grid>

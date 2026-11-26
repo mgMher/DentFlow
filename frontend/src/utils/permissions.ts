@@ -41,6 +41,8 @@ export const PERMISSIONS = {
     manageDocuments: ['super_admin', 'clinic_admin', 'dentist'],
     /** GET /audit — audit.controller ADMINS */
     viewAuditLog: ['super_admin', 'clinic_admin'],
+    /** GET /patients/export — patients.controller (F21, logged) */
+    exportPatients: ['super_admin', 'clinic_admin'],
     /** GET /patients/:id/history — audit.controller */
     viewPatientHistory: ['super_admin', 'clinic_admin', 'dentist'],
     /** POST /patients/:id/perio-exams, PUT/PATCH /perio-exams/:id — perio.controller RECORDERS */

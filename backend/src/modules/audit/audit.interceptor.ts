@@ -67,6 +67,7 @@ export class AuditInterceptor implements NestInterceptor {
         const rule = DIFF_RULES[event];
         const r = (): AuditRequest => ({
             params: req.params ?? {},
+            query: req.query ?? {},
             body: req.body ?? {},
             clinicId: clinicId ? new Types.ObjectId(clinicId) : (null as unknown as Types.ObjectId),
         });
@@ -126,6 +127,12 @@ export class AuditInterceptor implements NestInterceptor {
     private details(event: string, r: AuditRequest, data: any, before: Doc, after: Doc) {
         // A download returns the file itself; name the document instead.
         if (event === 'documents.file') return before ? { title: before.title } : undefined;
+        // F21: an export says how many patients left the clinic, and with which filters.
+        if (event === 'patients.exportList') {
+            const rows = data?.data?.data ?? data?.data;
+            const filters = Object.fromEntries(Object.entries(r.query ?? {}).filter(([, v]) => v !== undefined && v !== ''));
+            return { count: Array.isArray(rows) ? rows.length : 0, ...(Object.keys(filters).length ? { filters: JSON.stringify(filters) } : {}) };
+        }
         const details = pickDetails(r.body, data);
         // Amounts need their currency to be read; a payment's answer may not carry it, its invoice does.
         const currency = after?.currency ?? before?.currency;

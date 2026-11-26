@@ -212,7 +212,29 @@
       "phoneTaken": "This phone number already belongs to:",
       "useThis": "Use this patient",
       "create": "Add and select"
-    }
+    },
+    "balance": "Balance",
+    "nextVisit": "Next visit",
+    "treatingDentist": "Treating dentist",
+    "treatingDentistHint": "Filled by the first visit when left empty",
+    "anyDentist": "Any dentist",
+    "noDentist": "Not set",
+    "birthday": "Birthday",
+    "birthdayAny": "Any day",
+    "birthdayToday": "Today",
+    "birthdayWeek": "This week",
+    "birthdayMonth": "This month",
+    "filterDebt": "Owes money",
+    "filterRecall": "Not seen for 6+ months",
+    "turns": "turns {{age}}",
+    "owes": "Owes {{amount}}",
+    "inCredit": "In credit {{amount}}",
+    "settled": "Settled",
+    "notBooked": "Not booked",
+    "bookVisit": "Book a visit",
+    "bill": "Invoice",
+    "takePayment": "Take payment",
+    "call": "Call"
   },
   "appointments": {
     "title": "Appointments",
@@ -1576,7 +1598,8 @@
         "updateStatus": "Changed the patient's status",
         "addGuardian": "Added a parent or guardian",
         "updateGuardian": "Changed a parent or guardian",
-        "removeGuardian": "Removed a parent or guardian"
+        "removeGuardian": "Removed a parent or guardian",
+        "exportList": "Exported the patient list"
       },
       "reminders": {
         "updateSettings": "Changed reminder settings",
@@ -1703,7 +1726,7 @@
       "surfaces": "Surfaces",
       "startTime": "Start",
       "endTime": "End",
-      "dentistId": "Dentist",
+      "dentistId": "Treating dentist",
       "treatmentRoomId": "Room",
       "title": "Title",
       "treatmentIds": "Treatments",

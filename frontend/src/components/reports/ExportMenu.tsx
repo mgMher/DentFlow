@@ -8,8 +8,8 @@ import { downloadExport, ExportFormat, ExportSheet } from '../../utils/exportTab
 
 interface ExportMenuProps {
     filename: string;
-    /** Built when clicked, from what the page shows. */
-    sheets: () => ExportSheet[];
+    /** Built when clicked, from what the page shows (F21: may load the rows first). */
+    sheets: () => ExportSheet[] | Promise<ExportSheet[]>;
     moneyDecimals?: number;
     disabled?: boolean;
 }
@@ -24,7 +24,7 @@ const ExportMenu: React.FC<ExportMenuProps> = ({ filename, sheets, moneyDecimals
         setAnchor(null);
         setBusy(true);
         try {
-            await downloadExport(format, filename, sheets(), moneyDecimals);
+            await downloadExport(format, filename, await sheets(), moneyDecimals);
         } catch (err) {
             toast.error(apiErrorMessage(err, 'exports.failed'));
         } finally {

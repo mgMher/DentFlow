@@ -42,3 +42,12 @@ export const getFullName = (firstName: string, lastName: string, patronymic?: st
     if (patronymic) parts.push(patronymic);
     return parts.filter(Boolean).join(' ');
 };
+
+/** F21: whole years on the date (today by default). */
+export const ageOn = (dateOfBirth: string | Date, on: Date = new Date()): number => {
+    const birth = new Date(dateOfBirth);
+    let age = on.getFullYear() - birth.getUTCFullYear();
+    const m = on.getMonth() - birth.getUTCMonth();
+    if (m < 0 || (m === 0 && on.getDate() < birth.getUTCDate())) age--;
+    return age;
+};

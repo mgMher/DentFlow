@@ -11,6 +11,7 @@ import {
     Matches,
     MaxLength,
     ValidateNested,
+    IsMongoId,
 } from 'class-validator';
 import {
     ARMENIAN_PHONE_E164,
@@ -251,4 +252,9 @@ export class CreatePatientDto {
     @IsString()
     @MaxLength(5000)
     notes?: string;
+
+    @ApiPropertyOptional({ description: 'F21: the treating dentist (a dentist of this clinic). Send `null` on update to clear it.', nullable: true })
+    @IsOptional()
+    @IsMongoId()
+    dentistId?: string | null;
 }

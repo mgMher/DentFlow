@@ -25,6 +25,11 @@ export interface PatientsQuery {
     gender?: string;
     sortBy?: string;
     sortOrder?: 'asc' | 'desc';
+    /** F21 filters. */
+    dentistId?: string;
+    debt?: boolean;
+    recall?: boolean;
+    birthday?: 'today' | 'week' | 'month';
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────

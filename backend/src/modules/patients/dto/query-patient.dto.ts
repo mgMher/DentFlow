@@ -1,7 +1,10 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsMongoId, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Gender, PatientStatus } from '../patient.schema';
+
+export const BIRTHDAY_WINDOWS = ['today', 'week', 'month'] as const;
+export type BirthdayWindow = (typeof BIRTHDAY_WINDOWS)[number];
 
 export const PATIENT_SORT_FIELDS = [
     'lastName',
@@ -53,6 +56,28 @@ export class QueryPatientDto {
     })
     @IsBoolean()
     isActive?: boolean;
+
+    @ApiPropertyOptional({ description: 'F21: treating dentist' })
+    @IsOptional()
+    @IsMongoId()
+    dentistId?: string;
+
+    @ApiPropertyOptional({ description: 'F21: only patients who owe money (open invoices beyond their credit); billing viewers only' })
+    @IsOptional()
+    @Transform(({ value }) => value === true || value === 'true')
+    @IsBoolean()
+    debt?: boolean;
+
+    @ApiPropertyOptional({ description: 'F21: recall — last visit over 6 months ago and nothing booked' })
+    @IsOptional()
+    @Transform(({ value }) => value === true || value === 'true')
+    @IsBoolean()
+    recall?: boolean;
+
+    @ApiPropertyOptional({ enum: BIRTHDAY_WINDOWS, description: "F21: birthday today, in the next 7 days, or this month (clinic's calendar)" })
+    @IsOptional()
+    @IsIn(BIRTHDAY_WINDOWS as unknown as string[])
+    birthday?: BirthdayWindow;
 
     @ApiPropertyOptional({ enum: PATIENT_SORT_FIELDS, default: 'lastName' })
     @IsOptional()

@@ -206,6 +206,13 @@ export interface Patient {
     /** Only returned when fetching a single patient, not in list responses. */
     statusHistory?: PatientStatusChange[];
     lastVisit?: string;
+    /** F21: the treating dentist (populated with the name on reads). */
+    dentistId?: string | { _id: string; firstName: string; lastName: string } | null;
+    /** F21, list rows: the next booked visit. */
+    nextVisit?: { appointmentId: string; startTime: string } | null;
+    /** F21, list rows for billing viewers: open invoices less money on account (negative = credit). */
+    balance?: number;
+    currency?: Currency;
     createdAt: string;
 }
 

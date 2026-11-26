@@ -587,7 +587,12 @@ export class AppointmentsService implements OnModuleInit {
         }
 
         if (status === AppointmentStatus.COMPLETED) {
-            await this.patientsService.touchLastVisit(oid(clinicId), oid(refId(appointment.patientId)), appointment.startTime);
+            await this.patientsService.touchLastVisit(
+                oid(clinicId),
+                oid(refId(appointment.patientId)),
+                appointment.startTime,
+                oid(refId(appointment.dentistId)),
+            );
         }
 
         const result = await this.findById(clinicId, appointment._id);

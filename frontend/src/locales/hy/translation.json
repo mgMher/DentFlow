@@ -212,7 +212,29 @@
       "phoneTaken": "Այս հեռախոսահամարն արդեն գրանցված է՝",
       "useThis": "Ընտրել այս պացիենտին",
       "create": "Ավելացնել և ընտրել"
-    }
+    },
+    "balance": "Մնացորդ",
+    "nextVisit": "Հաջորդ այց",
+    "treatingDentist": "Բուժող բժիշկ",
+    "treatingDentistHint": "Դատարկ լինելու դեպքում լրացվում է առաջին այցով",
+    "anyDentist": "Ցանկացած բժիշկ",
+    "noDentist": "Նշված չէ",
+    "birthday": "Ծննդյան օր",
+    "birthdayAny": "Ցանկացած օր",
+    "birthdayToday": "Այսօր",
+    "birthdayWeek": "Այս շաբաթ",
+    "birthdayMonth": "Այս ամիս",
+    "filterDebt": "Ունի պարտք",
+    "filterRecall": "6+ ամիս չի այցելել",
+    "turns": "կդառնա {{age}}",
+    "owes": "Պարտք՝ {{amount}}",
+    "inCredit": "Կանխավճար՝ {{amount}}",
+    "settled": "Պարտք չկա",
+    "notBooked": "Գրանցված չէ",
+    "bookVisit": "Գրանցել այցի",
+    "bill": "Հաշիվ",
+    "takePayment": "Ընդունել վճարում",
+    "call": "Զանգել"
   },
   "appointments": {
     "title": "Այցելություններ",
@@ -1576,7 +1598,8 @@
         "updateStatus": "Փոխեց պացիենտի կարգավիճակը",
         "addGuardian": "Ավելացրեց ծնող կամ խնամակալ",
         "updateGuardian": "Փոփոխեց ծնողի կամ խնամակալի տվյալները",
-        "removeGuardian": "Հեռացրեց ծնողին կամ խնամակալին"
+        "removeGuardian": "Հեռացրեց ծնողին կամ խնամակալին",
+        "exportList": "Արտահանել է պացիենտների ցանկը"
       },
       "reminders": {
         "updateSettings": "Փոփոխեց հիշեցումների կարգավորումները",
@@ -1703,7 +1726,7 @@
       "surfaces": "Մակերեսներ",
       "startTime": "Սկիզբ",
       "endTime": "Ավարտ",
-      "dentistId": "Ատամնաբույժ",
+      "dentistId": "Բուժող բժիշկ",
       "treatmentRoomId": "Սենյակ",
       "title": "Անվանում",
       "treatmentIds": "Բուժումներ",

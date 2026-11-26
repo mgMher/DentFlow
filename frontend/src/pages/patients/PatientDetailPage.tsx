@@ -54,6 +54,7 @@ import PatientPlansTab from './PatientPlansTab';
 import PatientDocumentsTab from './PatientDocumentsTab';
 import PatientHistoryTab from './PatientHistoryTab';
 import PatientStatusDialog from './PatientStatusDialog';
+import PatientSummaryBar from '../../components/patients/PatientSummaryBar';
 import { ChartType, PATIENT_STATUSES, PatientStatus } from '../../types';
 
 interface TabPanelProps {
@@ -302,6 +303,9 @@ const PatientDetailPage: React.FC = () => {
                     </Box>
                 </Alert>
             )}
+
+            {/* F21: balance, visits, treating dentist and the quick actions. */}
+            <PatientSummaryBar patient={patient} />
 
             {/* Tabs */}
             <Paper sx={{ mb: 2, displayPrint: 'none' }}>

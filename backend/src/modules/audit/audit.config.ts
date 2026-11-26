@@ -44,6 +44,8 @@ export interface AuditRequest {
     params: Record<string, string>;
     body: Record<string, unknown>;
     clinicId: Types.ObjectId;
+    /** F21: a logged read's filters (the patient export). */
+    query?: Record<string, unknown>;
 }
 
 /**

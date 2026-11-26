@@ -14,6 +14,7 @@ import { CurrentUser, Role, Roles } from 'src/common/decorators';
 import { errorBody } from 'src/common/utils';
 import { ParseObjectIdPipe } from 'src/common/pipes';
 import { PatientsService } from './patients.service';
+import { AuditView } from 'src/modules/audit/audit.decorators';
 import {
     CreatePatientDto,
     DuplicatePatientQueryDto,
@@ -49,12 +50,21 @@ export class PatientsController {
     }
 
     @Get()
-    @ApiOperation({ summary: 'List patients with pagination, search, filters and sorting' })
+    @ApiOperation({ summary: 'List patients with pagination, search, filters and sorting; each row has its next visit and (billing viewers) balance' })
     findAll(
         @CurrentUser('clinicId') clinicId: Types.ObjectId,
+        @CurrentUser('role') role: Role,
         @Query() query: QueryPatientDto,
     ) {
-        return this.patientsService.findAll(clinicId, query);
+        return this.patientsService.findAll(clinicId, query, role);
+    }
+
+    @Get('export')
+    @Roles(Role.SUPER_ADMIN, Role.CLINIC_ADMIN)
+    @AuditView()
+    @ApiOperation({ summary: 'F21: the whole filtered list (up to 5000) for an Excel / CSV export; admins only, logged' })
+    exportList(@CurrentUser('clinicId') clinicId: Types.ObjectId, @Query() query: QueryPatientDto) {
+        return this.patientsService.exportList(clinicId, query);
     }
 
     @Get('stats')
@@ -70,6 +80,16 @@ export class PatientsController {
         @Query() query: DuplicatePatientQueryDto,
     ) {
         return this.patientsService.findPossibleDuplicates(new Types.ObjectId(clinicId.toString()), query);
+    }
+
+    @Get(':id/summary')
+    @ApiOperation({ summary: "F21: the card header — next visit and (billing viewers) balance" })
+    summary(
+        @CurrentUser('clinicId') clinicId: Types.ObjectId,
+        @CurrentUser('role') role: Role,
+        @Param('id', ParseObjectIdPipe) id: Types.ObjectId,
+    ) {
+        return this.patientsService.summary(clinicId, id, role);
     }
 
     @Get(':id/upcoming-appointments')

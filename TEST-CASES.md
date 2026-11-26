@@ -981,6 +981,22 @@ A patient with two finished visits by two dentists: visit 1 a filling (36) and a
 | CP-11 | Diagnosis rules | Unknown code, tooth not on the chart, receptionist | 400, `toothNotInChart`, 403 | PASS (e2e) |
 | CP-12 | Visit note | Pick K02.1 then K04.5 under Diagnosis | Two lines added; the picker empties after each | PASS (browser) |
 | CP-13 | Migration | Old planned entries with no plan | Moved into one draft «Ընթացիկ պլան» per patient; runs once | PASS (e2e) |
+
+## 43. F21 — patient card and list
+
+| ID | What to test | Steps | Expected | Status |
+|---|---|---|---|---|
+| PC-01 | Treating dentist | Set it on the form; then on the card; clear it | Saved and shown with the name; a non-dentist refused; cleared shows "Not set" | PASS (e2e + browser) |
+| PC-02 | First visit fills it | Patient with none: complete a visit by Dr A, then one by Dr B | Dr A stays the treating dentist | PASS (e2e) |
+| PC-03 | Card header | Patient owing 70,000 with a visit booked | "Owes 70,000 ֏" (red), next visit date + dentist, last visit, treating dentist | PASS (browser + e2e) |
+| PC-04 | Credit | Patient with 20,000 on account | "In credit 20,000 ֏" on the card; "+20,000" in green in the list | PASS (browser + e2e) |
+| PC-05 | Quick actions | Book, Invoice, Take payment, Call | Booking prefilled with patient and dentist; new invoice for the patient; payment dialog; `tel:` link | PASS (browser) |
+| PC-06 | Money hidden | Assistant opens the list and the card | No balance column, no balance on the card; the debt filter does nothing | PASS (e2e) |
+| PC-07 | Debt filter | "Owes money" | Only patients with net debt | PASS (e2e + browser) |
+| PC-08 | Recall | "Not seen for 6+ months" | Last visit > 6 months and nothing booked; booked, recent and never-seen left out | PASS (e2e + browser) |
+| PC-09 | Birthdays | Today / this week / this month | Clinic calendar; the age column says "turns N" | PASS (e2e + browser) |
+| PC-10 | Export | Admin: Export → Excel with a filter | File of the whole filtered list; audit entry with count and filters; reception gets no Export button (403 on the API) | PASS (e2e + browser) |
+| PC-11 | Phone | List and card at 375px | Cards with age, balance, visits; card header wraps; no sideways scroll | PASS (browser) |
 ---
 
 ## Known gaps (not bugs — not yet built)

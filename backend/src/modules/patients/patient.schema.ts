@@ -219,6 +219,10 @@ export class Patient {
     @Prop({ type: [PatientStatusChangeSchema], default: [] })
     statusHistory: PatientStatusChange[];
 
+    /** F21: the treating dentist; the first completed visit's dentist fills it when empty. */
+    @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' })
+    dentistId?: Types.ObjectId;
+
     @Prop()
     lastVisit: Date;
 

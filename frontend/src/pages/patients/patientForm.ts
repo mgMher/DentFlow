@@ -29,6 +29,8 @@ export interface PatientFormData {
     groupNumber: string;
     expirationDate: string;
     notes: string;
+    /** F21: the treating dentist's account id; '' = none. */
+    dentistId: string;
 }
 
 export const emptyPatientForm: PatientFormData = {
@@ -57,6 +59,7 @@ export const emptyPatientForm: PatientFormData = {
     groupNumber: '',
     expirationDate: '',
     notes: '',
+    dentistId: '',
 };
 
 /** Fills the form from a loaded patient, never leaving a field `undefined`. */
@@ -89,6 +92,7 @@ export const patientToForm = (patient: Patient): PatientFormData => ({
         ? patient.insurance.expirationDate.substring(0, 10)
         : '',
     notes: patient.notes || '',
+    dentistId: (patient.dentistId && typeof patient.dentistId === 'object' ? patient.dentistId._id : patient.dentistId) || '',
 });
 
 /**
@@ -140,4 +144,5 @@ export const toPatientPayload = (data: PatientFormData) => ({
           }
         : null,
     notes: data.notes?.trim() || null,
+    dentistId: data.dentistId || null,
 });
