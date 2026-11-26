@@ -14,7 +14,8 @@ import { User, UserDocument } from '../auth/auth.schema';
 import { SessionsService } from '../auth/sessions.service';
 import { Clinic, ClinicDocument } from '../clinics/clinic.schema';
 import { UpcomingAppointmentsService } from 'src/common/clinic-refs';
-import { PASSWORD_HASH_COST } from '../auth/auth.service';
+import { AuthService, PASSWORD_HASH_COST } from '../auth/auth.service';
+import { randomBytes } from 'crypto';
 import { ResetPasswordDto } from '../auth/dto';
 import { UserProfile, UserProfileDocument } from './user.schema';
 import {
@@ -70,13 +71,14 @@ export class UsersService {
         @InjectModel(Clinic.name) private readonly clinicModel: Model<ClinicDocument>,
         private readonly upcoming: UpcomingAppointmentsService,
         private readonly twoFactor: TwoFactorService,
+        private readonly auth: AuthService,
     ) {}
 
     /**
      * Create a new user within a clinic.
      * Creates both the auth record (User) and the profile record (UserProfile).
      */
-    async create(clinicId: string, dto: CreateUserDto): Promise<UserProfileDocument> {
+    async create(clinicId: string, dto: CreateUserDto): Promise<Record<string, unknown>> {
         const email = dto.email.toLowerCase();
 
         // Check for existing auth record with the same email
@@ -102,7 +104,9 @@ export class UsersService {
         const availability = dto.defaultAvailability ?? (await this.clinicOpeningHours(clinicId));
         assertValidAvailability(availability);
 
-        const hashedPassword = await bcrypt.hash(dto.password, PASSWORD_HASH_COST);
+        // F22: without a password the member is invited and chooses their own; nobody knows this one.
+        const invite = !dto.password;
+        const hashedPassword = await bcrypt.hash(dto.password || randomBytes(32).toString('base64url'), PASSWORD_HASH_COST);
 
         // Create the auth record
         const authRecord = await this.authModel.create({
@@ -116,8 +120,9 @@ export class UsersService {
             isActive: true,
         });
 
+        let profile: UserProfileDocument;
         try {
-            return await this.userProfileModel.create({
+            profile = await this.userProfileModel.create({
                 clinicId: new Types.ObjectId(clinicId),
                 authId: authRecord._id,
                 firstName: dto.firstName,
@@ -130,6 +135,7 @@ export class UsersService {
                 licenseNumber: dto.licenseNumber || '',
                 avatar: dto.avatar || '',
                 isActive: true,
+                invitedAt: invite ? new Date() : undefined,
                 schedule: { defaultAvailability: availability },
             });
         } catch (err) {
@@ -138,6 +144,26 @@ export class UsersService {
             await this.authModel.findByIdAndDelete(authRecord._id);
             throw err;
         }
+        if (!invite) return profile.toObject();
+        const link = await this.auth.sendPasswordLink(authRecord, 'staff');
+        return { ...profile.toObject(), invite: { sent: link.sent, url: link.link, expiresAt: link.expiresAt } };
+    }
+
+    /**
+     * F22: a fresh invite link for someone who hasn't joined yet — emailed
+     * again, and returned so the admin can pass it on another way. The
+     * earlier link stops working.
+     */
+    async resendInvite(clinicId: string, userId: string) {
+        const profile = await this.userProfileModel.findOne({ _id: new Types.ObjectId(userId), clinicId: new Types.ObjectId(clinicId) }).lean();
+        if (!profile) throw new NotFoundException(errorBody('staffNotFound', 'User not found'));
+        if (!profile.invitedAt) throw new BadRequestException(errorBody('alreadyJoined', 'This member has already chosen a password'));
+        if (!profile.isActive) throw new BadRequestException(errorBody('staffInactive', 'This member is deactivated'));
+        const auth = await this.authModel.findById(profile.authId).select('email firstName clinicId').lean();
+        if (!auth) throw new NotFoundException(errorBody('staffNotFound', 'User not found'));
+        await this.userProfileModel.updateOne({ _id: profile._id }, { $set: { invitedAt: new Date() } });
+        const link = await this.auth.sendPasswordLink(auth, 'staff');
+        return { email: auth.email, sent: link.sent, url: link.link, expiresAt: link.expiresAt };
     }
 
     private async clinicOpeningHours(clinicId: string) {
@@ -415,9 +441,11 @@ export class UsersService {
             { _id: profile.authId, clinicId: new Types.ObjectId(clinicId) },
             {
                 $set: { password: await bcrypt.hash(dto.newPassword, PASSWORD_HASH_COST), failedLoginAttempts: 0 },
-                $unset: { lockedUntil: 1 },
+                // F22: an invite still out stops working; the member has a password now.
+                $unset: { lockedUntil: 1, resetTokenHash: 1, resetTokenExpiresAt: 1 },
             },
         );
+        await this.userProfileModel.updateOne({ _id: profile._id }, { $unset: { invitedAt: 1 } });
         await this.sessions.revokeAllForUser(profile.authId);
         await this.twoFactor.forgetTrustedDevices(profile.authId);
 

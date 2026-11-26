@@ -5,6 +5,7 @@ import {
     IsBoolean,
     IsDateString,
     IsEnum,
+    IsIn,
     IsInt,
     IsMongoId,
     IsNotEmpty,
@@ -19,6 +20,10 @@ import {
     ArrayMinSize,
 } from 'class-validator';
 import { Trim } from 'src/common/decorators';
+import { ADULT_TEETH, PEDIATRIC_TEETH } from 'src/modules/dental-records/tooth-numbering';
+import { InvoiceDiscountType } from '../invoice.schema';
+
+const FDI_TEETH = [...ADULT_TEETH, ...PEDIATRIC_TEETH];
 import { Currency } from 'src/common/utils';
 
 /** Amounts are in major units (dram, dollars); the server stores them as integers. */
@@ -52,6 +57,14 @@ export class InvoiceItemDto {
     @IsString()
     @MaxLength(300)
     description: string;
+
+    @ApiPropertyOptional({ type: [Number], example: [36], description: "F22: the teeth (FDI); a chart entry's line takes its entry's teeth" })
+    @IsOptional()
+    @IsArray()
+    @ArrayMaxSize(52)
+    @IsInt({ each: true })
+    @IsIn(FDI_TEETH, { each: true, message: 'teeth must be FDI tooth numbers' })
+    teeth?: number[];
 
     @ApiPropertyOptional({ example: 1, default: 1, minimum: 1 })
     @IsOptional()
@@ -112,6 +125,18 @@ export class CreateInvoiceDto {
     @IsNumber()
     @Min(0)
     taxAmount?: number = 0;
+
+    @ApiPropertyOptional({ enum: InvoiceDiscountType, description: 'F22: a discount on the whole invoice, after line discounts' })
+    @IsOptional()
+    @IsEnum(InvoiceDiscountType)
+    invoiceDiscountType?: InvoiceDiscountType;
+
+    @ApiPropertyOptional({ example: 10, description: 'F22: the percent (0–100) or the sum; 0 = none' })
+    @IsOptional()
+    @Type(() => Number)
+    @IsNumber()
+    @Min(0)
+    invoiceDiscountValue?: number;
 
     @ApiPropertyOptional({
         enum: Currency,

@@ -35,6 +35,7 @@ import {
 import { RootState } from '../../store';
 import { reportsActions } from '../../store/reports';
 import { StatCard, PageHeader } from '../../components/ui';
+import SetupChecklist from '../../components/clinic/SetupChecklist';
 import StatusChip from '../../components/ui/StatusChip';
 import { formatCurrency, formatDateTime, formatTime, getInitials } from '../../utils/formatters';
 import { patientName, staffName } from '../../utils/references';
@@ -184,6 +185,9 @@ const DashboardPage: React.FC = () => {
     return (
         <Box>
             <PageHeader title={`${t('dashboard.welcome')}, ${user?.firstName || ''}!`} subtitle={t('dashboard.title')} />
+
+            {/* F22: a new clinic's first steps, for its admins. */}
+            {can('manageClinic') && <SetupChecklist />}
 
             {error && !dashboard && (
                 <Alert

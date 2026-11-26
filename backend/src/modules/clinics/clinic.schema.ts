@@ -50,9 +50,29 @@ export class WorkingHour {
 
     @Prop({ default: true })
     isOpen: boolean;
+
+    /** F22: the clinic's break that day (lunch), e.g. 13:00–14:00; nobody is booked in it. */
+    @Prop()
+    breakStart?: string;
+
+    @Prop()
+    breakEnd?: string;
 }
 
 export const WorkingHourSchema = SchemaFactory.createForClass(WorkingHour);
+
+/** F22: a day the whole clinic is closed (a public holiday, a team day). */
+@Schema({ _id: false })
+export class ClosedDate {
+    /** A clinic calendar day, `YYYY-MM-DD`. */
+    @Prop({ required: true })
+    date: string;
+
+    @Prop({ trim: true })
+    title: string;
+}
+
+export const ClosedDateSchema = SchemaFactory.createForClass(ClosedDate);
 
 @Schema({ _id: false })
 export class Subscription {
@@ -85,8 +105,37 @@ export class Clinic {
     @Prop({ trim: true, lowercase: true })
     email: string;
 
+    /** A small image (data URL) or an https link; printed on invoices and records (F22). */
     @Prop({ trim: true })
     logo: string;
+
+    // ── F22: what printed documents carry ────────────────────────────────
+
+    /** The registered name, e.g. «Սմայլ» ՍՊԸ, when it differs from the clinic's name. */
+    @Prop({ trim: true })
+    legalName?: string;
+
+    /** ՀՎՀՀ, the 8-digit Armenian taxpayer number. */
+    @Prop({ trim: true })
+    taxId?: string;
+
+    @Prop({ trim: true })
+    bankName?: string;
+
+    @Prop({ trim: true })
+    bankAccount?: string;
+
+    /** F22: invoice numbers read `<prefix>-<year>-<counter>`; a new prefix applies to new invoices. */
+    @Prop({ trim: true, default: 'INV' })
+    invoicePrefix: string;
+
+    /** F22: days the clinic is closed; nobody is booked on them. */
+    @Prop({ type: [ClosedDateSchema], default: [] })
+    closedDates: ClosedDate[];
+
+    /** F22: an admin hid the new-clinic setup checklist. */
+    @Prop()
+    setupDismissedAt?: Date;
 
     @Prop({ type: [WorkingHourSchema], default: [] })
     workingHours: WorkingHour[];

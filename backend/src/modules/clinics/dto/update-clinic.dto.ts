@@ -1,6 +1,8 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+    ArrayMaxSize,
     IsArray,
+    IsDateString,
     IsBoolean,
     IsEmail,
     IsEnum,
@@ -79,7 +81,49 @@ export class UpdateWorkingHourDto {
     @IsOptional()
     @IsBoolean()
     isOpen?: boolean;
+
+    @ApiPropertyOptional({ example: '13:00', description: "F22: the clinic's break that day; empty = none" })
+    @IsOptional()
+    @unlessEmpty
+    @Matches(TIME_OF_DAY, { message: 'breakStart must be in HH:MM format' })
+    breakStart?: string;
+
+    @ApiPropertyOptional({ example: '14:00' })
+    @IsOptional()
+    @unlessEmpty
+    @Matches(TIME_OF_DAY, { message: 'breakEnd must be in HH:MM format' })
+    breakEnd?: string;
 }
+
+/** F22: a day the clinic is closed. */
+export class ClosedDateDto {
+    @ApiProperty({ example: '2027-01-06' })
+    @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date must be YYYY-MM-DD' })
+    @IsDateString({ strict: true })
+    date: string;
+
+    @ApiPropertyOptional({ example: 'Christmas' })
+    @IsOptional()
+    @Trim()
+    @IsString()
+    @MaxLength(100)
+    title?: string;
+}
+
+export class UpdateClosedDatesDto {
+    @ApiProperty({ type: [ClosedDateDto] })
+    @IsArray()
+    @ArrayMaxSize(400)
+    @ValidateNested({ each: true })
+    @Type(() => ClosedDateDto)
+    closedDates: ClosedDateDto[];
+}
+
+/** F22: an uploaded logo (PNG/JPEG/WebP data URL, ~200 KB at most) or an https link. */
+export const LOGO_PATTERN = /^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|https:\/\/\S+)$/;
+export const MAX_LOGO_LENGTH = 300_000;
+/** Letters (any script) and digits, as in INV or ԴՖ. */
+export const INVOICE_PREFIX = /^[\p{L}\p{N}]{1,10}$/u;
 
 export class UpdateClinicDto {
     @ApiPropertyOptional({ example: 'Bright Smile Dental' })
@@ -110,12 +154,48 @@ export class UpdateClinicDto {
     @MaxLength(254)
     email?: string;
 
-    @ApiPropertyOptional({ example: 'https://cdn.example.com/logo.png' })
+    @ApiPropertyOptional({ example: 'data:image/png;base64,…', description: 'F22: an uploaded image or an https link; empty removes it' })
     @IsOptional()
     @Trim()
     @IsString()
-    @MaxLength(500)
+    @MaxLength(MAX_LOGO_LENGTH)
+    @unlessEmpty
+    @Matches(LOGO_PATTERN, { message: 'logo must be a PNG/JPEG/WebP image or an https link' })
     logo?: string;
+
+    @ApiPropertyOptional({ example: '«Սմայլ» ՍՊԸ', description: 'F22: the registered name on printed documents' })
+    @IsOptional()
+    @Trim()
+    @IsString()
+    @MaxLength(200)
+    legalName?: string;
+
+    @ApiPropertyOptional({ example: '02512345', description: 'F22: ՀՎՀՀ, 8 digits' })
+    @IsOptional()
+    @Trim()
+    @unlessEmpty
+    @Matches(/^\d{8}$/, { message: 'taxId must be 8 digits' })
+    taxId?: string;
+
+    @ApiPropertyOptional({ example: 'Ameriabank' })
+    @IsOptional()
+    @Trim()
+    @IsString()
+    @MaxLength(120)
+    bankName?: string;
+
+    @ApiPropertyOptional({ example: '1570012345670100', description: 'F22: the account number, digits (spaces allowed)' })
+    @IsOptional()
+    @Transform(({ value }) => (typeof value === 'string' ? value.replace(/\s+/g, '') : value))
+    @unlessEmpty
+    @Matches(/^[A-Z0-9]{8,34}$/, { message: 'bankAccount must be 8–34 digits or letters' })
+    bankAccount?: string;
+
+    @ApiPropertyOptional({ example: 'INV', description: 'F22: invoice numbers read <prefix>-<year>-<counter>' })
+    @IsOptional()
+    @Trim()
+    @Matches(INVOICE_PREFIX, { message: 'invoicePrefix must be 1–10 letters or digits' })
+    invoicePrefix?: string;
 
     @ApiPropertyOptional({ type: [UpdateWorkingHourDto] })
     @IsOptional()

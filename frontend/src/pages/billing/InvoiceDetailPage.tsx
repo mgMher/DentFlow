@@ -33,6 +33,7 @@ import {
     Cancel as CancelIcon,
     Edit as EditIcon,
     Send as IssueIcon,
+    ForwardToInbox as SendIcon,
     Undo as RefundIcon,
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
@@ -45,7 +46,7 @@ import InvoiceStatusChip from '../../components/billing/InvoiceStatusChip';
 import { useHttpState, usePermission } from '../../hooks';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
 import { patientEmail, patientName, patientPhone, staffName } from '../../utils/references';
-import { PAYMENT_METHODS, fitsCurrency, minorDigits, paymentMethodKey } from '../../utils/billing';
+import { PAYMENT_METHODS, fitsCurrency, invoiceDiscountLabel, minorDigits, paymentMethodKey } from '../../utils/billing';
 import { toLocalDateString } from '../../utils/dates';
 import { stickyActionsSx } from '../../utils/tableSx';
 import { InvoiceVisit, Payment, PaymentMethod, PaymentVoidType } from '../../types';
@@ -53,6 +54,8 @@ import api from '../../api/axios';
 import { toast } from 'react-toastify';
 import { apiErrorMessage } from '../../utils/apiError';
 import FiscalNumberDialog from '../../components/billing/FiscalNumberDialog';
+import SendInvoiceDialog from '../../components/billing/SendInvoiceDialog';
+import ClinicLetterhead from '../../components/clinic/ClinicLetterhead';
 import { FISCAL_NUMBER, cleanFiscalNumber } from '../../utils/fiscal';
 
 const SummaryRow: React.FC<{ label: string; value: string; strong?: boolean; color?: string }> = ({
@@ -101,6 +104,7 @@ const InvoiceDetailPage: React.FC = () => {
     // F10: recording the fiscal receipt number of a payment afterwards.
     const [fiscalTarget, setFiscalTarget] = useState<Payment | null>(null);
     const [cancelOpen, setCancelOpen] = useState(false);
+    const [sendOpen, setSendOpen] = useState(false);
     const [cancelReason, setCancelReason] = useState('');
     const [refundTarget, setRefundTarget] = useState<Payment | null>(null);
     const [refundType, setRefundType] = useState<PaymentVoidType>('refund');
@@ -222,9 +226,8 @@ const InvoiceDetailPage: React.FC = () => {
         );
     };
 
-    const address = clinic
-        ? [clinic.address?.street, clinic.address?.city, clinic.address?.country].filter(Boolean).join(', ')
-        : '';
+    const hasTeeth = invoice.items.some((i) => i.teeth?.length);
+    const lineDiscounts = invoice.discountTotal - (invoice.invoiceDiscount ?? 0);
 
     return (
         <Box>
@@ -236,6 +239,11 @@ const InvoiceDetailPage: React.FC = () => {
                     <Button variant="outlined" startIcon={<PrintIcon />} onClick={() => window.print()}>
                         {t('billing.printInvoice')}
                     </Button>
+                    {editor && ['issued', 'partial', 'paid'].includes(invoice.status) && (
+                        <Button variant="outlined" startIcon={<SendIcon />} onClick={() => setSendOpen(true)}>
+                            {t('invoiceSend.button')}
+                        </Button>
+                    )}
                     {isDraft && editor && (
                         <>
                             <Button variant="outlined" startIcon={<EditIcon />} onClick={() => navigate(`/billing/${invoice._id}/edit`)}>
@@ -289,12 +297,10 @@ const InvoiceDetailPage: React.FC = () => {
 
             {/* Clinic letterhead: printed only. */}
             {clinic && (
-                <Box sx={{ display: 'none', displayPrint: 'block', mb: 3 }}>
-                    <Typography variant="h5" fontWeight={700}>{clinic.name}</Typography>
-                    {address && <Typography variant="body2">{address}</Typography>}
-                    <Typography variant="body2">{[clinic.phone, clinic.email].filter(Boolean).join(' · ')}</Typography>
-                    <Divider sx={{ my: 2 }} />
-                    <Typography variant="h6">{t('billing.invoice')} {invoice.invoiceNumber}</Typography>
+                <Box sx={{ display: 'none', displayPrint: 'block' }}>
+                    <ClinicLetterhead clinic={clinic} bank>
+                        <Typography variant="h6">{t('billing.invoice')} {invoice.invoiceNumber}</Typography>
+                    </ClinicLetterhead>
                 </Box>
             )}
 
@@ -376,6 +382,7 @@ const InvoiceDetailPage: React.FC = () => {
                         <TableHead>
                             <TableRow>
                                 <TableCell>{t('treatments.description')}</TableCell>
+                                {hasTeeth && <TableCell>{t('billing.teeth')}</TableCell>}
                                 <TableCell align="center">{t('billing.quantity')}</TableCell>
                                 <TableCell align="right">{t('billing.unitPrice')}</TableCell>
                                 <TableCell align="right">{t('billing.discountPercent')}</TableCell>
@@ -400,6 +407,7 @@ const InvoiceDetailPage: React.FC = () => {
                                             ) : null;
                                         })()}
                                     </TableCell>
+                                    {hasTeeth && <TableCell>{item.teeth?.join(', ') || '—'}</TableCell>}
                                     <TableCell align="center">{item.quantity}</TableCell>
                                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{money(item.unitPrice)}</TableCell>
                                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{item.discount > 0 ? `${item.discount}%` : '—'}</TableCell>
@@ -412,8 +420,15 @@ const InvoiceDetailPage: React.FC = () => {
 
                 <Box sx={{ p: 3, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1 }}>
                     <SummaryRow label={t('billing.subtotal')} value={money(invoice.subtotal)} />
-                    {invoice.discountTotal > 0 && (
-                        <SummaryRow label={t('billing.discount')} value={`−${money(invoice.discountTotal)}`} color="error.main" />
+                    {lineDiscounts > 0 && (
+                        <SummaryRow label={t('billing.discount')} value={`−${money(lineDiscounts)}`} color="error.main" />
+                    )}
+                    {(invoice.invoiceDiscount ?? 0) > 0 && (
+                        <SummaryRow
+                            label={invoiceDiscountLabel(t, invoice)}
+                            value={`−${money(invoice.invoiceDiscount!)}`}
+                            color="error.main"
+                        />
                     )}
                     {invoice.taxAmount > 0 && <SummaryRow label={t('billing.tax')} value={money(invoice.taxAmount)} />}
                     <Divider sx={{ width: { xs: '100%', sm: 320 } }} />
@@ -703,6 +718,13 @@ const InvoiceDetailPage: React.FC = () => {
                     dispatch(billingActions.getInvoice(invoice._id));
                 }}
             />
+            {sendOpen && (
+                <SendInvoiceDialog
+                    invoice={invoice}
+                    onClose={() => setSendOpen(false)}
+                    onChanged={() => dispatch(billingActions.getInvoice(invoice._id))}
+                />
+            )}
         </Box>
     );
 };

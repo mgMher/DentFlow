@@ -220,7 +220,7 @@ const VisitContent: React.FC<VisitContentProps> = ({ appointmentId, mode, onClos
     };
 
     const print = (text: NoteText) => {
-        if (!printVisitRecord(t, clinic?.name ?? '', visit, text)) toast.error(t('visit.popupBlocked'));
+        if (!printVisitRecord(t, clinic ?? { name: '', address: {}, phone: '', email: '' }, visit, text)) toast.error(t('visit.popupBlocked'));
     };
 
     const visitTimes = (

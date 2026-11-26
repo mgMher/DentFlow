@@ -77,10 +77,14 @@ export class CreateUserDto {
     @MaxLength(254)
     email: string;
 
-    @ApiProperty({ example: 'StrongP@ss1', minLength: PASSWORD_MIN_LENGTH })
-    @IsNotEmpty()
+    @ApiPropertyOptional({
+        example: 'StrongP@ss1',
+        minLength: PASSWORD_MIN_LENGTH,
+        description: 'F22: leave out to email an invite link instead; they choose their own password',
+    })
+    @IsOptional()
     @IsPassword()
-    password: string;
+    password?: string;
 
     @ApiPropertyOptional({ example: '+37493123456' })
     @IsOptional()

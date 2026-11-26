@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Box, Typography, alpha, useTheme } from '@mui/material';
+import { Alert, Box, Typography, alpha, useTheme } from '@mui/material';
 import { Calendar, dateFnsLocalizer, SlotInfo, View } from 'react-big-calendar';
 import withDragAndDrop, { EventInteractionArgs } from 'react-big-calendar/lib/addons/dragAndDrop';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import 'react-big-calendar/lib/addons/dragAndDrop/styles.css';
 import { addDays, format, getDay, parse, startOfWeek } from 'date-fns';
 import api from '../../api/axios';
-import { Appointment, BlockedTime, TreatmentRoom, UserProfile, WorkingHour } from '../../types';
+import { Appointment, BlockedTime, ClosedDate, TreatmentRoom, UserProfile, WorkingHour } from '../../types';
 import { localeMap } from '../../utils/formatters';
 import { patientName, staffName } from '../../utils/references';
 import { staffRefId } from '../../utils/staff';
@@ -26,6 +26,8 @@ export interface ScheduleEvent {
     resourceId: string;
     appointment?: Appointment;
     blocked?: BlockedTime;
+    /** F22: the clinic's break or a closed day, shaded in every column. */
+    clinic?: 'break' | 'closed';
 }
 
 export interface ScheduleMove {
@@ -55,6 +57,8 @@ interface ScheduleViewProps {
     /** Column(s) to show: one id, or every dentist / chair. Week view always shows one. */
     resourceId: string | 'all';
     workingHours: WorkingHour[];
+    /** F22: days the clinic is closed. */
+    closedDates?: ClosedDate[];
     canEdit: boolean;
     onMove: (move: ScheduleMove) => void;
     onSelectSlot: (slot: ScheduleSlot) => void;
@@ -90,6 +94,7 @@ const ScheduleView: React.FC<ScheduleViewProps> = ({
     rooms,
     resourceId,
     workingHours,
+    closedDates = [],
     canEdit,
     onMove,
     onSelectSlot,
@@ -179,6 +184,48 @@ const ScheduleView: React.FC<ScheduleViewProps> = ({
         [blocked, t, resources.map((r) => r.id).join()],
     );
 
+    // F22: the clinic's break and closed days, in every column of every day shown.
+    const closedOn = useMemo(() => new Map(closedDates.map((d) => [d.date, d])), [closedDates]);
+    const clinicTime: ScheduleEvent[] = useMemo(() => {
+        const out: ScheduleEvent[] = [];
+        const first = new Date(`${range.from}T00:00:00`);
+        const days = view === 'week' ? 7 : 1;
+        for (let i = 0; i < days; i++) {
+            const day = addDays(first, i);
+            const key = toLocalDateString(day);
+            const at = (hhmm: string) => {
+                const [h, m] = hhmm.split(':').map(Number);
+                return new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m);
+            };
+            const holiday = closedOn.get(key);
+            const hours = workingHours.find((h) => h.dayOfWeek === day.getDay() && h.isOpen !== false);
+            for (const r of resources) {
+                if (holiday) {
+                    out.push({
+                        id: `closed-${key}-${r.id}`,
+                        title: holiday.title || t('closedDays.closed'),
+                        start: at('00:00'),
+                        end: at('23:59'),
+                        resourceId: r.id,
+                        clinic: 'closed',
+                    });
+                } else if (hours?.breakStart && hours.breakEnd) {
+                    out.push({
+                        id: `break-${key}-${r.id}`,
+                        title: t('settings.break'),
+                        start: at(hours.breakStart),
+                        end: at(hours.breakEnd),
+                        resourceId: r.id,
+                        clinic: 'break',
+                    });
+                }
+            }
+        }
+        return out;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [range.from, view, closedOn, workingHours, t, resources.map((r) => r.id).join()]);
+    const closedToday = view === 'day' ? closedOn.get(range.from) : undefined;
+
     // Grid from an hour before the earliest opening to an hour after the latest closing.
     const { min, max } = useMemo(() => {
         const open = workingHours.filter((h) => h.isOpen !== false && h.endTime > h.startTime);
@@ -224,7 +271,7 @@ const ScheduleView: React.FC<ScheduleViewProps> = ({
     };
 
     const EventBody: React.FC<{ event: ScheduleEvent }> = ({ event }) => {
-        if (event.blocked) {
+        if (event.blocked || event.clinic) {
             return <Typography variant="caption" sx={{ fontStyle: 'italic' }}>{event.title}</Typography>;
         }
         const a = event.appointment!;
@@ -281,6 +328,11 @@ const ScheduleView: React.FC<ScheduleViewProps> = ({
                 '& .rbc-slot-selection': { backgroundColor: alpha(theme.palette.primary.main, 0.25), color: 'primary.contrastText' },
             }}
         >
+            {closedToday && (
+                <Alert severity="warning" sx={{ mb: 1 }}>
+                    {t('closedDays.closedBanner', { title: closedToday.title || t('closedDays.closed') })}
+                </Alert>
+            )}
             <DnDCalendar
                 localizer={localizer}
                 culture={i18n.language === 'en' ? 'en' : i18n.language}
@@ -291,7 +343,7 @@ const ScheduleView: React.FC<ScheduleViewProps> = ({
                 onView={() => undefined}
                 toolbar={false}
                 events={events}
-                backgroundEvents={background}
+                backgroundEvents={[...background, ...clinicTime]}
                 resources={view === 'day' ? resources : undefined}
                 resourceIdAccessor="id"
                 resourceTitleAccessor="title"
@@ -317,7 +369,7 @@ const ScheduleView: React.FC<ScheduleViewProps> = ({
                         : e.title
                 }
                 eventPropGetter={(e) => {
-                    if (e.blocked) return {};
+                    if (e.blocked || e.clinic) return {};
                     const color = APPOINTMENT_STATUS_COLORS[e.appointment?.status ?? 'scheduled'] ?? theme.palette.primary.main;
                     return { style: { backgroundColor: color, color: '#fff', cursor: editable(e) ? 'move' : 'pointer' } };
                 }}

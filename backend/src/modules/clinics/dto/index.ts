@@ -4,4 +4,6 @@ export {
     UpdateSettingsDto,
     UpdateAddressDto,
     UpdateWorkingHourDto,
+    UpdateClosedDatesDto,
+    ClosedDateDto,
 } from './update-clinic.dto';

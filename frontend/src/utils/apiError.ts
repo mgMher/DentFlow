@@ -34,3 +34,6 @@ export const apiErrorMessage = (err: any, fallbackKey = 'toast.saveError'): stri
 
     return i18n.t(fallbackKey);
 };
+
+/** F22: booking refusals the user may override ("Book anyway" sends allowOutsideHours). */
+export const OVERRIDABLE_BOOKING = ['appointmentOutsideHours', 'clinicClosedDay', 'appointmentInClinicBreak'];

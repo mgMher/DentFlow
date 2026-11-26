@@ -95,8 +95,17 @@ export interface StaffMember {
     avatar?: string;
     isActive: boolean;
     schedule?: { defaultAvailability?: DayAvailability[] };
+    /** F22: invited by link and not joined yet. */
+    invitedAt?: string;
     createdAt?: string;
     updatedAt?: string;
+}
+
+/** F22: an invite link, when a member is added without a password or the invite is sent again. */
+export interface StaffInvite {
+    sent: boolean;
+    url: string;
+    expiresAt: string;
 }
 
 /** One row of `/reports/dentist-performance`, keyed by the dentist's auth id. */
@@ -139,6 +148,30 @@ export interface Clinic {
     /** F13: until when DentFlow support may look in (read-only). */
     supportAccessUntil?: string | null;
     suspendReason?: string;
+    // ── F22: printed documents ──
+    legalName?: string;
+    /** ՀՎՀՀ, 8 digits. */
+    taxId?: string;
+    bankName?: string;
+    bankAccount?: string;
+    /** Invoice numbers read `<prefix>-<year>-<counter>`. */
+    invoicePrefix?: string;
+    closedDates?: ClosedDate[];
+}
+
+/** F22: a day the clinic is closed. */
+export interface ClosedDate {
+    date: string;
+    title?: string;
+}
+
+/** F22: the new-clinic checklist. */
+export type SetupStepKey = 'details' | 'legal' | 'logo' | 'hours' | 'prices' | 'staff' | 'patient' | 'appointment';
+export interface SetupChecklist {
+    steps: { key: SetupStepKey; done: boolean }[];
+    doneCount: number;
+    complete: boolean;
+    dismissed: boolean;
 }
 
 export type SubscriptionStatus = 'active' | 'trial' | 'expired' | 'cancelled';
@@ -156,6 +189,9 @@ export interface WorkingHour {
     startTime: string;
     endTime: string;
     isOpen: boolean;
+    /** F22: the clinic's break that day. */
+    breakStart?: string;
+    breakEnd?: string;
 }
 
 export type Currency = 'AMD' | 'USD' | 'RUB';
@@ -522,6 +558,8 @@ export interface InvoiceItem {
     /** F16: who did it (populated on read). */
     dentistId?: string | { _id: string; firstName?: string; lastName?: string };
     description: string;
+    /** F22: the teeth this line is for (FDI). */
+    teeth?: number[];
     quantity: number;
     unitPrice: number;
     /** Percent, 0–100. */
@@ -548,13 +586,26 @@ export interface Invoice {
     invoiceNumber: string;
     items: InvoiceItem[];
     subtotal: number;
+    /** Line discounts plus the invoice discount. */
     discountTotal: number;
+    /** F22: a discount on the whole invoice, after line discounts. */
+    invoiceDiscountType?: InvoiceDiscountType;
+    /** The percent, or the sum. */
+    invoiceDiscountValue?: number;
+    /** What the invoice discount came to. */
+    invoiceDiscount?: number;
     taxAmount: number;
     totalAmount: number;
     paidAmount: number;
     balance: number;
     currency: Currency;
     status: InvoiceStatus;
+    /** F22: the patient's link works now. */
+    shareActive?: boolean;
+    shareExpiresAt?: string;
+    shareViewedAt?: string;
+    sentAt?: string;
+    sentTo?: string;
     /** Issued or partly paid and past the due date. */
     isOverdue: boolean;
     dueDate?: string;
@@ -566,6 +617,32 @@ export interface Invoice {
     cancelledAt?: string;
     cancelledBy?: PersonRef;
     cancelReason?: string;
+}
+
+export type InvoiceDiscountType = 'percent' | 'amount';
+
+/** F22: what the patient's invoice link shows (no sign-in). */
+export interface PublicInvoice {
+    clinic: Pick<Clinic, 'name' | 'legalName' | 'taxId' | 'bankName' | 'bankAccount' | 'address' | 'phone' | 'email' | 'logo' | 'language' | 'timezone'>;
+    patient: { firstName: string; lastName: string; patronymic?: string } | null;
+    invoice: Pick<
+        Invoice,
+        | 'invoiceNumber'
+        | 'status'
+        | 'issuedAt'
+        | 'dueDate'
+        | 'currency'
+        | 'subtotal'
+        | 'discountTotal'
+        | 'invoiceDiscount'
+        | 'invoiceDiscountType'
+        | 'invoiceDiscountValue'
+        | 'taxAmount'
+        | 'totalAmount'
+        | 'paidAmount'
+        | 'balance'
+        | 'notes'
+    > & { items: Pick<InvoiceItem, 'description' | 'teeth' | 'quantity' | 'unitPrice' | 'discount' | 'total'>[] };
 }
 
 export interface Payment {

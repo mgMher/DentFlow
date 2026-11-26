@@ -33,6 +33,7 @@ import SchedulePage from '../pages/schedule/SchedulePage';
 import NotificationsPage from '../pages/notifications/NotificationsPage';
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
+import PublicInvoicePage from '../pages/public/PublicInvoicePage';
 import AccountSecurityPage from '../pages/account/AccountSecurityPage';
 import AuditLogPage from '../pages/audit/AuditLogPage';
 import PlatformClinicsPage from '../pages/platform/PlatformClinicsPage';
@@ -53,6 +54,8 @@ const AppRouter: React.FC<AppRouterProps> = ({ themeMode, onToggleTheme }) => {
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            {/* F22: a patient's invoice from the emailed or copied link (no sign-in). */}
+            <Route path="/i/:token" element={<PublicInvoicePage />} />
 
             {/* Protected routes */}
             <Route element={<ProtectedRoute />}>

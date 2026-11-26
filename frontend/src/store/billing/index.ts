@@ -3,7 +3,7 @@ import { AxiosResponse } from 'axios';
 import api from '../../api/axios';
 import { httpActions } from '../http';
 import { apiErrorCode, apiErrorMessage } from '../../utils/apiError';
-import { Currency, Invoice, PatientBillingSummary, Payment, PaymentMethod, PaymentVoidType } from '../../types';
+import { Currency, Invoice, InvoiceDiscountType, PatientBillingSummary, Payment, PaymentMethod, PaymentVoidType } from '../../types';
 
 // ── Action Types ──────────────────────────────────────────────────────────────
 
@@ -41,6 +41,8 @@ export interface InvoiceItemInput {
     appointmentId?: string;
     dentistId?: string;
     description: string;
+    /** F22: the teeth (FDI). */
+    teeth?: number[];
     quantity: number;
     unitPrice: number;
     discount: number;
@@ -56,6 +58,9 @@ export interface InvoiceInput {
     notes?: string;
     currency?: Currency;
     issue?: boolean;
+    /** F22: a discount on the whole invoice; value 0 removes it. */
+    invoiceDiscountType?: InvoiceDiscountType;
+    invoiceDiscountValue?: number;
 }
 
 export interface PaymentInput {

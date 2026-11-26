@@ -147,7 +147,7 @@ export class PlatformService {
     /** Email a clinic admin a password-reset link (they choose the password; we never see it). */
     async sendPasswordReset(clinicId: Id, userId: Id) {
         const user = await this.clinicAdmin(clinicId, userId);
-        const sent = await this.auth.sendPasswordLink(user);
+        const { sent } = await this.auth.sendPasswordLink(user);
         return { sent, email: user.email };
     }
 
@@ -227,7 +227,7 @@ export class PlatformService {
             firstName: dto.firstName,
             lastName: dto.lastName,
         });
-        const sent = await this.auth.sendPasswordLink(user, true);
+        const { sent } = await this.auth.sendPasswordLink(user, 'platform');
         return { _id: user._id, email: user.email, firstName: user.firstName, lastName: user.lastName, isActive: true, inviteSent: sent };
     }
 

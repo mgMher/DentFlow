@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, Patch, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Patch, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AllowWhenReadOnly, CurrentUser, Roles, Role } from 'src/common/decorators';
 import { ClinicsService } from './clinics.service';
-import { UpdateClinicDto, UpdateWorkingHoursDto, UpdateSettingsDto } from './dto';
+import { UpdateClinicDto, UpdateWorkingHoursDto, UpdateSettingsDto, UpdateClosedDatesDto } from './dto';
+import { DismissSetupDto, HolidaysQueryDto } from './dto/setup.dto';
 import { SupportAccessDto } from './dto/support-access.dto';
 
 @ApiTags('Clinics')
@@ -72,5 +73,35 @@ export class ClinicsController {
     @ApiOperation({ summary: 'Withdraw support access now (open support views end)' })
     revokeSupportAccess(@CurrentUser('clinicId') clinicId: string) {
         return this.clinicsService.revokeSupportAccess(clinicId);
+    }
+
+    // ── F22 ─────────────────────────────────────────────────────────────
+
+    @Put('current/closed-dates')
+    @Roles(Role.CLINIC_ADMIN)
+    @ApiOperation({ summary: 'F22: replace the days the clinic is closed; lists those that already have visits booked' })
+    updateClosedDates(@CurrentUser('clinicId') clinicId: string, @Body() dto: UpdateClosedDatesDto) {
+        return this.clinicsService.updateClosedDates(clinicId, dto);
+    }
+
+    @Get('current/holidays')
+    @Roles(Role.CLINIC_ADMIN)
+    @ApiOperation({ summary: "F22: Armenia's public holidays of a year, to add as closed days" })
+    holidays(@CurrentUser('clinicId') clinicId: string, @Query() query: HolidaysQueryDto) {
+        return this.clinicsService.holidays(clinicId, query.year);
+    }
+
+    @Get('current/setup')
+    @Roles(Role.CLINIC_ADMIN)
+    @ApiOperation({ summary: 'F22: the new-clinic setup checklist' })
+    setup(@CurrentUser('clinicId') clinicId: string) {
+        return this.clinicsService.setupChecklist(clinicId);
+    }
+
+    @Patch('current/setup')
+    @Roles(Role.CLINIC_ADMIN)
+    @ApiOperation({ summary: 'F22: hide (or show again) the setup checklist' })
+    dismissSetup(@CurrentUser('clinicId') clinicId: string, @Body() dto: DismissSetupDto) {
+        return this.clinicsService.dismissSetup(clinicId, dto.dismissed);
     }
 }

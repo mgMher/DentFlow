@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Types } from 'mongoose';
 import { CurrentUser, Role, Roles } from 'src/common/decorators';
@@ -12,6 +12,8 @@ import {
     VoidPaymentDto,
     CancelInvoiceDto,
 } from './dto';
+import { SendInvoiceDto } from './dto/send-invoice.dto';
+import { InvoiceShareService } from './invoice-share.service';
 
 /** Role matrix (D5): dentists view billing, assistants have none. */
 export const BILLING_VIEWERS = [Role.SUPER_ADMIN, Role.CLINIC_ADMIN, Role.RECEPTIONIST, Role.DENTIST];
@@ -27,7 +29,10 @@ type AuthUser = { userId: string; clinicId: string; role: Role };
 @Roles(...BILLING_VIEWERS)
 @Controller('billing')
 export class BillingController {
-    constructor(private readonly billingService: BillingService) {}
+    constructor(
+        private readonly billingService: BillingService,
+        private readonly share: InvoiceShareService,
+    ) {}
 
     @Post('invoices')
     @Roles(...BILLING_EDITORS)
@@ -105,6 +110,36 @@ export class BillingController {
             user.role,
             dto.reason,
         );
+    }
+
+    // ── F22: sending the invoice to the patient ──────────────────────────
+
+    @Post('invoices/:id/share')
+    @HttpCode(HttpStatus.OK)
+    @Roles(...BILLING_EDITORS)
+    @ApiOperation({ summary: "F22: the patient's private link to this issued invoice (made or extended 30 days)" })
+    shareInvoice(@CurrentUser('clinicId') clinicId: string, @Param('id', ParseObjectIdPipe) invoiceId: Types.ObjectId) {
+        return this.share.share(new Types.ObjectId(clinicId), invoiceId);
+    }
+
+    @Delete('invoices/:id/share')
+    @Roles(...BILLING_EDITORS)
+    @ApiOperation({ summary: "F22: the patient's link stops working" })
+    revokeInvoiceShare(@CurrentUser('clinicId') clinicId: string, @Param('id', ParseObjectIdPipe) invoiceId: Types.ObjectId) {
+        return this.share.revoke(new Types.ObjectId(clinicId), invoiceId);
+    }
+
+    @Post('invoices/:id/send')
+    @HttpCode(HttpStatus.OK)
+    @Roles(...BILLING_EDITORS)
+    @ApiOperation({ summary: "F22: email the invoice's link to the patient (or another address)" })
+    @ApiResponse({ status: 400, description: 'Not issued (invoiceNotShareable) or no email (patientNoEmail)' })
+    sendInvoice(
+        @CurrentUser('clinicId') clinicId: string,
+        @Param('id', ParseObjectIdPipe) invoiceId: Types.ObjectId,
+        @Body() dto: SendInvoiceDto,
+    ) {
+        return this.share.send(new Types.ObjectId(clinicId), invoiceId, dto.email);
     }
 
     @Post('invoices/:id/payments')

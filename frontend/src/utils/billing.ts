@@ -33,3 +33,12 @@ export const paymentMethodKey = (method: PaymentMethod) =>
 /** F17: what a done chart entry adds up to — price × quantity less the plan's discount (major units). */
 export const entryAmount = (e: { cost?: number; quantity?: number; discount?: number }) =>
     (e.cost ?? 0) * (e.quantity ?? 1) * (1 - (e.discount ?? 0) / 100);
+
+/** F22: the label of the whole-invoice discount, "Invoice discount (10%)". */
+export const invoiceDiscountLabel = (
+    t: (key: string, opts?: Record<string, unknown>) => string,
+    invoice: { invoiceDiscountType?: string; invoiceDiscountValue?: number },
+) =>
+    invoice.invoiceDiscountType === 'percent'
+        ? t('billing.invoiceDiscountPercent', { value: invoice.invoiceDiscountValue })
+        : t('billing.invoiceDiscount');

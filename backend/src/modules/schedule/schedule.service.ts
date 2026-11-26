@@ -214,6 +214,24 @@ export class ScheduleService {
     // ─── Booking rules (used by appointments) ─────────────────────────
 
     /**
+     * F22: the clinic's side of clinic day `date` — closed (a holiday) or
+     * its break that weekday, as an interval.
+     */
+    async clinicDay(clinicId: string, date: string): Promise<{ closed: { date: string; title: string } | null; break: Interval | null }> {
+        const [clinic, tz] = await Promise.all([
+            this.clinicModel.findById(oid(clinicId)).select('workingHours closedDates').lean(),
+            this.clinicRefs.timezoneOf(clinicId),
+        ]);
+        const closed = (clinic?.closedDates ?? []).find((d) => d.date === date) ?? null;
+        const day = (clinic?.workingHours ?? []).find((h) => h.dayOfWeek === weekdayOf(date) && h.isOpen !== false);
+        const brk =
+            day?.breakStart && day?.breakEnd
+                ? { start: clinicTimeToUtc(date, day.breakStart, tz), end: clinicTimeToUtc(date, day.breakEnd, tz) }
+                : null;
+        return { closed: closed ? { date: closed.date, title: closed.title ?? '' } : null, break: brk };
+    }
+
+    /**
      * The dentist's working window on clinic calendar day `date`: their own
      * weekly hours, falling back to the clinic's opening hours for members
      * without any. `null` means no hours are configured at all (no limit);
@@ -225,9 +243,11 @@ export class ScheduleService {
                 .findOne({ clinicId: oid(clinicId), $or: [{ authId: oid(dentistRefId) }, { _id: oid(dentistRefId) }] })
                 .select('schedule')
                 .lean(),
-            this.clinicModel.findById(oid(clinicId)).select('workingHours').lean(),
+            this.clinicModel.findById(oid(clinicId)).select('workingHours closedDates').lean(),
             this.clinicRefs.timezoneOf(clinicId),
         ]);
+        // F22: nobody works on a day the clinic is closed.
+        if ((clinic?.closedDates ?? []).some((d) => d.date === date)) return 'off';
 
         const weekday = weekdayOf(date);
         const own = profile?.schedule?.defaultAvailability ?? [];
@@ -271,6 +291,14 @@ export class ScheduleService {
 
         const tz = await this.clinicRefs.timezoneOf(clinicId);
         const date = toClinicDateString(start, tz);
+        // F22: the clinic's holidays and its break come first, with their own messages.
+        const clinicDay = await this.clinicDay(clinicId, date);
+        if (clinicDay.closed) {
+            throw new ConflictException(errorBody('clinicClosedDay', 'The clinic is closed that day'));
+        }
+        if (clinicDay.break && start < clinicDay.break.end && end > clinicDay.break.start) {
+            throw new ConflictException(errorBody('appointmentInClinicBreak', "The time falls in the clinic's break"));
+        }
         const window = await this.workingWindow(clinicId, dentistRefId, date);
         if (window === null) return;
 
@@ -315,7 +343,8 @@ export class ScheduleService {
 
         // Clamp to the working window and drop what ends up empty — an
         // after-hours booking used to produce a "free" slot past closing time.
-        const busy: Interval[] = [...blockedTimes, ...appointments]
+        const { break: clinicBreak } = await this.clinicDay(clinicId, date);
+        const busy: Interval[] = [...blockedTimes, ...appointments, ...(clinicBreak ? [{ startTime: clinicBreak.start, endTime: clinicBreak.end }] : [])]
             .map((b) => ({
                 start: new Date(Math.max(b.startTime.getTime(), window.start.getTime())),
                 end: new Date(Math.min(b.endTime.getTime(), window.end.getTime())),
@@ -348,8 +377,13 @@ export class ScheduleService {
         const step = (query.step ?? 15) * 60_000;
         const length = query.duration * 60_000;
 
-        const working = await this.workingWindow(clinicId, dentistRefId, query.date);
-        if (working === 'off') return { date: query.date, off: true, hoursConfigured: true, window: null, slots: [] };
+        const [working, clinicDay] = await Promise.all([
+            this.workingWindow(clinicId, dentistRefId, query.date),
+            this.clinicDay(clinicId, query.date),
+        ]);
+        if (working === 'off') {
+            return { date: query.date, off: true, closed: clinicDay.closed, hoursConfigured: true, window: null, slots: [] };
+        }
         const window = working ?? {
             start: clinicTimeToUtc(query.date, DEFAULT_DAY.start, tz),
             end: clinicTimeToUtc(query.date, DEFAULT_DAY.end, tz),
@@ -373,6 +407,7 @@ export class ScheduleService {
                 .lean(),
         ]);
         const busy = [...blocked, ...booked].map((b) => [b.startTime.getTime(), b.endTime.getTime()]);
+        if (clinicDay.break) busy.push([clinicDay.break.start.getTime(), clinicDay.break.end.getTime()]);
 
         const now = Date.now();
         const slots: string[] = [];
@@ -384,6 +419,8 @@ export class ScheduleService {
         return {
             date: query.date,
             off: false,
+            closed: null,
+            break: clinicDay.break ? { start: clinicDay.break.start.toISOString(), end: clinicDay.break.end.toISOString() } : null,
             hoursConfigured: working !== null,
             window: { start: window.start.toISOString(), end: window.end.toISOString() },
             slots,

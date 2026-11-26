@@ -1,3 +1,4 @@
+import ClinicLetterhead from '../../components/clinic/ClinicLetterhead';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
@@ -176,7 +177,6 @@ const TreatmentPlanPage: React.FC = () => {
     const patientName = patient ? getFullName(patient.firstName, patient.lastName, patient.patronymic) : '';
     const lastStage = items.reduce((max, i) => Math.max(max, i.stage ?? 1), 1);
     const acceptedPreview = open.filter((i) => !declinedIds.includes(i._id)).reduce((s, i) => s + i.net, 0);
-    const address = clinic ? [clinic.address?.street, clinic.address?.city, clinic.address?.country].filter(Boolean).join(', ') : '';
 
     const openPresent = () => {
         present.clearError();
@@ -296,14 +296,7 @@ const TreatmentPlanPage: React.FC = () => {
 
             {/* Letterhead: printed only */}
             <Box sx={{ display: 'none', displayPrint: 'block', mb: 2 }}>
-                {clinic && (
-                    <>
-                        <Typography variant="h5" fontWeight={700}>{clinic.name}</Typography>
-                        {address && <Typography variant="body2">{address}</Typography>}
-                        <Typography variant="body2">{[clinic.phone, clinic.email].filter(Boolean).join(' · ')}</Typography>
-                        <Divider sx={{ my: 2 }} />
-                    </>
-                )}
+                {clinic && <ClinicLetterhead clinic={clinic} />}
                 <Typography variant="h5" fontWeight={700}>{t('plans.estimateTitle')}</Typography>
                 <Typography variant="subtitle1">{plan.title}</Typography>
             </Box>

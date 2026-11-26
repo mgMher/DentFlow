@@ -47,3 +47,27 @@ export const inviteEmail = (language: string | undefined, name: string, link: st
     const t = INVITE[(['hy', 'ru', 'en'].includes(language ?? '') ? language : 'en') as Lang];
     return { subject: t.subject, text: t.body(name, link, hours) };
 };
+
+/** F22: a new staff member's invitation, in the clinic's language. */
+const STAFF_INVITE: Record<Lang, { subject: (clinic: string) => string; body: (name: string, clinic: string, link: string, hours: number) => string }> = {
+    hy: {
+        subject: (clinic) => `${clinic} — հրավեր DentFlow`,
+        body: (name, clinic, link, hours) =>
+            `Բարև ${name},\n\nՁեզ հրավիրում են աշխատելու DentFlow-ում (${clinic})։ Գաղտնաբառ ընտրելու և մուտք գործելու համար բացեք հղումը.\n\n${link}\n\nՀղումը գործում է ${hours} ժամ և միայն մեկ անգամ։ Եթե հղումը ժամկետանց է, խնդրեք կլինիկայի ադմինիստրատորին նորից ուղարկել։`,
+    },
+    ru: {
+        subject: (clinic) => `${clinic} — приглашение в DentFlow`,
+        body: (name, clinic, link, hours) =>
+            `Здравствуйте, ${name}!\n\n${clinic} приглашает вас работать в DentFlow. Чтобы задать пароль и войти, откройте ссылку:\n\n${link}\n\nСсылка действует ${hours} часа и только один раз. Если срок истёк, попросите администратора клиники отправить её снова.`,
+    },
+    en: {
+        subject: (clinic) => `${clinic} — you are invited to DentFlow`,
+        body: (name, clinic, link, hours) =>
+            `Hello ${name},\n\n${clinic} invites you to work in DentFlow. To choose your password and sign in, open this link:\n\n${link}\n\nThe link works for ${hours} hours and only once. If it has expired, ask the clinic's admin to send it again.`,
+    },
+};
+
+export const staffInviteEmail = (language: string | undefined, name: string, clinic: string, link: string, hours: number) => {
+    const t = STAFF_INVITE[(['hy', 'ru', 'en'].includes(language ?? '') ? language : 'hy') as Lang];
+    return { subject: t.subject(clinic), text: t.body(name, clinic, link, hours) };
+};

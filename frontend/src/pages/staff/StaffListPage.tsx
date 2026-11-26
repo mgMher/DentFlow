@@ -7,6 +7,7 @@ import {
     DialogActions,
     DialogContent,
     DialogTitle,
+    FormControlLabel,
     Grid,
     IconButton,
     InputAdornment,
@@ -15,6 +16,7 @@ import {
     Menu,
     MenuItem,
     Paper,
+    Switch,
     Tab,
     Tabs,
     TextField,
@@ -28,7 +30,12 @@ import {
     ToggleOff as DeactivateIcon,
     ToggleOn as ActivateIcon,
     RestartAlt as ResetIcon,
+    ForwardToInbox as InviteIcon,
 } from '@mui/icons-material';
+import { toast } from 'react-toastify';
+import api from '../../api/axios';
+import { apiErrorMessage } from '../../utils/apiError';
+import StaffInviteDialog from '../../components/staff/StaffInviteDialog';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -121,6 +128,20 @@ const StaffListPage: React.FC = () => {
 
     const selectedRole = watch('role');
     const password = watch('password');
+    const inviting = watch('invite');
+    const invite = useSelector((state: RootState) => state.staff.invite);
+
+    /** F22: a new link for someone who hasn't joined yet (the old one stops working). */
+    const resendInvite = async (member: StaffMember) => {
+        closeMenu();
+        try {
+            const res = await api.post(`/users/${member._id}/invite`);
+            const data = res.data?.data ?? res.data;
+            dispatch(staffActions.setInvite({ ...data, name: getFullName(member.firstName, member.lastName) }));
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        }
+    };
 
     const fetchStaff = useCallback(
         (
@@ -287,9 +308,12 @@ const StaffListPage: React.FC = () => {
             key: 'status',
             label: t('common.status'),
             card: 'status',
-            render: (m) => (
-                <StatusChip status={m.isActive === false ? 'inactive' : 'active'} translationPrefix="common" />
-            ),
+            render: (m) =>
+                m.isActive !== false && m.invitedAt ? (
+                    <StatusChip status="scheduled" label={t('staffInvite.pending')} />
+                ) : (
+                    <StatusChip status={m.isActive === false ? 'inactive' : 'active'} translationPrefix="common" />
+                ),
         },
     ];
 
@@ -430,6 +454,14 @@ const StaffListPage: React.FC = () => {
             )}
 
             <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={closeMenu}>
+                {menuMember?.invitedAt && menuMember.isActive !== false && (
+                    <MenuItem onClick={() => resendInvite(menuMember)}>
+                        <ListItemIcon>
+                            <InviteIcon fontSize="small" color="primary" />
+                        </ListItemIcon>
+                        <ListItemText>{t('staffInvite.resend')}</ListItemText>
+                    </MenuItem>
+                )}
                 <MenuItem
                     disabled={menuMember?.isActive !== false}
                     onClick={() => menuMember && requestStatusChange(menuMember, true)}
@@ -449,6 +481,8 @@ const StaffListPage: React.FC = () => {
                     <ListItemText>{t('common.deactivate')}</ListItemText>
                 </MenuItem>
             </Menu>
+
+            <StaffInviteDialog invite={invite} onClose={() => dispatch(staffActions.setInvite(null))} />
 
             <StaffStatusDialog
                 member={pendingStatus?.member ?? null}
@@ -573,12 +607,30 @@ const StaffListPage: React.FC = () => {
                                     )}
                                 />
                             </Grid>
+                            {/* F22: by default they get a link and choose their own password. */}
+                            <Grid item xs={12}>
+                                <Controller
+                                    name="invite"
+                                    control={control}
+                                    render={({ field }) => (
+                                        <FormControlLabel
+                                            control={<Switch checked={field.value} onChange={(e) => field.onChange(e.target.checked)} />}
+                                            label={t('staffInvite.byLink')}
+                                        />
+                                    )}
+                                />
+                                <Typography variant="caption" color="text.secondary" component="div">
+                                    {inviting ? t('staffInvite.byLinkHint') : t('staffInvite.setPasswordHint')}
+                                </Typography>
+                            </Grid>
+                            {!inviting && (
+                                <>
                             <Grid item xs={12} md={6}>
                                 <Controller
                                     name="password"
                                     control={control}
                                     rules={{
-                                        required: t('validation.required'),
+                                        required: !inviting && t('validation.required'),
                                         minLength: {
                                             value: MIN_PASSWORD_LENGTH,
                                             message: t('validation.passwordMin'),
@@ -607,9 +659,9 @@ const StaffListPage: React.FC = () => {
                                     name="confirmPassword"
                                     control={control}
                                     rules={{
-                                        required: t('validation.required'),
+                                        required: !inviting && t('validation.required'),
                                         validate: (value) =>
-                                            value === password || t('validation.passwordMatch'),
+                                            inviting || value === password || t('validation.passwordMatch'),
                                     }}
                                     render={({ field }) => (
                                         <TextField
@@ -626,6 +678,8 @@ const StaffListPage: React.FC = () => {
                                     )}
                                 />
                             </Grid>
+                                </>
+                            )}
                             <Grid item xs={12} md={6}>
                                 <Controller
                                     name="role"

@@ -14,6 +14,8 @@ import { TreatmentEntry, TreatmentEntrySchema } from 'src/modules/dental-records
 import { NotificationsModule } from 'src/modules/notifications/notifications.module';
 import { FiscalController } from './fiscal.controller';
 import { FiscalService } from './fiscal.service';
+import { InvoiceShareService } from './invoice-share.service';
+import { PublicInvoiceController } from './public-invoice.controller';
 
 @Module({
     imports: [
@@ -26,8 +28,8 @@ import { FiscalService } from './fiscal.service';
         ]),
         NotificationsModule,
     ],
-    controllers: [BillingController, AccountController, CashController, FiscalController],
-    providers: [BillingService, AccountService, CashService, FiscalService],
+    controllers: [BillingController, AccountController, CashController, FiscalController, PublicInvoiceController],
+    providers: [BillingService, AccountService, CashService, FiscalService, InvoiceShareService],
     exports: [BillingService, AccountService],
 })
 export class BillingModule {}

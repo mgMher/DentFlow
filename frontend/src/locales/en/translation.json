@@ -646,7 +646,11 @@
       "billed": "Billed",
       "partly": "Partly billed",
       "unbilled": "Not billed"
-    }
+    },
+    "teeth": "Teeth",
+    "invoiceDiscount": "Invoice discount",
+    "invoiceDiscountPercent": "Invoice discount ({{value}}%)",
+    "invoiceDiscountKind": "Percent or amount"
   },
   "staff": {
     "title": "Staff",
@@ -789,7 +793,10 @@
     },
     "regional": "Language & currency",
     "regionalHelp": "Clinic-wide defaults. Each user picks their own interface language and theme in the top bar.",
-    "defaultLanguage": "Default language for patients"
+    "defaultLanguage": "Default language for patients",
+    "break": "Break",
+    "breakFrom": "Break from",
+    "breakTo": "Break until"
   },
   "days": {
     "monday": "Monday",
@@ -1158,7 +1165,17 @@
     "categoryInUse": "Treatments still use this category; hide it instead",
     "categoryNotFound": "Category not found",
     "oneMobilityGrade": "A tooth has one mobility grade at a time",
-    "diagnosisNotFound": "Diagnosis not found"
+    "diagnosisNotFound": "Diagnosis not found",
+    "invoiceLinkInvalid": "This link has expired or was withdrawn. Ask the clinic to send the invoice again.",
+    "breakOutsideHours": "The break must start and end inside the opening hours",
+    "invoiceDiscountTooLarge": "The discount is more than the invoice",
+    "clinicClosedDay": "The clinic is closed that day.",
+    "appointmentInClinicBreak": "That time is in the clinic's break.",
+    "invoiceNotShareable": "Only an issued invoice can be sent to the patient",
+    "patientNoEmail": "The patient has no email address",
+    "emailFailed": "The email couldn't be sent. Copy the link instead.",
+    "alreadyJoined": "This member has already chosen a password",
+    "staffInactive": "This member is deactivated"
   },
   "plans": {
     "tab": "Treatment plans",
@@ -1540,7 +1557,8 @@
         "regenerateBackupCodes": "Made new backup codes",
         "revokeSession": "Signed out a device",
         "passwordResetRequested": "Asked for a password reset link",
-        "passwordReset": "Set a new password from the email link"
+        "passwordReset": "Set a new password from the email link",
+        "inviteAccepted": "Joined by invite (chose a password)"
       },
       "billing": {
         "takePayment": "Took a payment",
@@ -1554,14 +1572,19 @@
         "voidPayment": "Voided a payment",
         "close": "Closed the day",
         "reopen": "Reopened the day",
-        "setFiscalNumber": "Recorded a fiscal receipt number"
+        "setFiscalNumber": "Recorded a fiscal receipt number",
+        "shareInvoice": "Made the patient's invoice link",
+        "revokeInvoiceShare": "Withdrew the patient's invoice link",
+        "sendInvoice": "Emailed an invoice to the patient"
       },
       "clinic": {
         "updateCurrent": "Changed clinic details",
         "updateWorkingHours": "Changed working hours",
         "updateSettings": "Changed clinic settings",
         "grantSupportAccess": "Allowed DentFlow support to view the clinic",
-        "revokeSupportAccess": "Turned off DentFlow support access"
+        "revokeSupportAccess": "Turned off DentFlow support access",
+        "updateClosedDates": "Changed the closed days",
+        "dismissSetup": "Hid the setup checklist"
       },
       "chart": {
         "setChartType": "Switched the chart type",
@@ -1639,7 +1662,8 @@
         "resetPassword": "Reset a staff member's password",
         "deactivate": "Removed a staff member",
         "signOutEverywhere": "Signed a staff member out of all devices",
-        "resetTwoFactor": "Reset a staff member's two-factor sign-in"
+        "resetTwoFactor": "Reset a staff member's two-factor sign-in",
+        "resendInvite": "Sent a staff invite again"
       },
       "commission": {
         "approve": "Approved a commission month",
@@ -1800,7 +1824,16 @@
       "complaint": "Complaint",
       "findings": "Examination findings",
       "diagnosis": "Diagnosis",
-      "recommendations": "Recommendations"
+      "recommendations": "Recommendations",
+      "legalName": "Registered name",
+      "taxId": "ՀՎՀՀ",
+      "bankName": "Bank",
+      "bankAccount": "Account number",
+      "invoicePrefix": "Invoice prefix",
+      "sentTo": "Sent to",
+      "invoiceDiscountType": "Invoice discount",
+      "invoiceDiscountValue": "Invoice discount",
+      "closedDates": "Closed days"
     },
     "reasons": {
       "wrongPassword": "Wrong password",
@@ -1926,7 +1959,11 @@
     "backupLeft_one": "{{count}} backup code left",
     "backupLeft_other": "{{count}} backup codes left",
     "trustedCount_one": "{{count}} device skips the code for now (trusted for 30 days). \"Log out everywhere\" clears it.",
-    "trustedCount_other": "{{count}} devices skip the code for now (trusted for 30 days). \"Log out everywhere\" clears them."
+    "trustedCount_other": "{{count}} devices skip the code for now (trusted for 30 days). \"Log out everywhere\" clears them.",
+    "inviteTitle": "Welcome to DentFlow",
+    "inviteSubtitle": "Choose a password to sign in.",
+    "inviteDone": "Your password is set. Sign in with your email and the new password.",
+    "inviteAskAgain": "Ask your clinic's admin to send a new invite."
   },
   "fiscal": {
     "about": "Receipts printed on your own cash register (ՀԴՄ): type each receipt's number against the payment it is for. A payment over several invoices is one receipt.",
@@ -2246,5 +2283,118 @@
     "dentistSignature": "Dentist signature",
     "patientSignature": "Patient signature",
     "addIcd": "Add an ICD-10 code"
+  },
+  "clinicDocs": {
+    "title": "Printed documents",
+    "hint": "What invoices, estimates and visit records show at the top, and how invoices are numbered.",
+    "logo": "Logo",
+    "uploadLogo": "Upload logo",
+    "changeLogo": "Change logo",
+    "logoHint": "PNG, JPEG or WebP; a wide logo on a transparent background prints best.",
+    "logoError": "This image couldn't be used. Try a smaller PNG or JPEG.",
+    "legalName": "Registered name",
+    "taxId": "Tax ID (ՀՎՀՀ)",
+    "taxIdInvalid": "The tax ID has 8 digits",
+    "bankName": "Bank",
+    "bankAccount": "Account number",
+    "bankAccountInvalid": "8–34 digits or letters",
+    "bankLine": "Bank: {{bank}}, account {{account}}",
+    "invoicePrefix": "Invoice number prefix",
+    "invoicePrefixInvalid": "1–10 letters or digits, no spaces or dashes",
+    "invoicePrefixHint": "Next invoices: {{example}}. Invoices already made keep their numbers.",
+    "preview": "How the top of a printed invoice looks"
+  },
+  "invoiceSend": {
+    "button": "Send to patient",
+    "title": "Send invoice {{number}}",
+    "hint": "The patient gets a private link to view and print the invoice — no sign-in. It works for 30 days. You can also copy the link and send it by Viber, WhatsApp or Telegram.",
+    "noEmailOnFile": "No email on file — type one, or copy the link instead.",
+    "sendEmail": "Send email",
+    "copyLink": "Copy link",
+    "revoke": "Withdraw link",
+    "sent": "Sent to {{email}}",
+    "copied": "Link copied",
+    "revoked": "The link no longer works",
+    "lastSent": "Last sent to {{email}} on {{date}}",
+    "viewed": "The patient opened it on {{date}}",
+    "activeUntil": "The link works until {{date}}"
+  },
+  "publicInvoice": {
+    "cancelled": "This invoice was cancelled.",
+    "print": "Print or save as PDF"
+  },
+  "closedDays": {
+    "title": "Closed days",
+    "hint": "Holidays and other days the whole clinic is closed. Nobody can be booked on them unless you choose \"Book anyway\".",
+    "addHolidays": "Add Armenian holidays {{year}}",
+    "holidaysAdded_one": "{{count}} holiday of {{year}} added",
+    "holidaysAdded_other": "{{count}} holidays of {{year}} added",
+    "holidaysAlready": "The holidays of {{year}} are already on the list",
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. Team training",
+    "none": "No closed days ahead.",
+    "showPast_one": "Show {{count}} past day",
+    "showPast_other": "Show {{count}} past days",
+    "hidePast": "Hide past days",
+    "bookedWarning": "Visits are already booked on closed days — move them:",
+    "bookedOn_one": "{{date}} ({{count}} visit)",
+    "bookedOn_other": "{{date}} ({{count}} visits)",
+    "closed": "Clinic closed",
+    "closedBanner": "The clinic is closed this day: {{title}}"
+  },
+  "staffInvite": {
+    "byLink": "Send an invite link",
+    "byLinkHint": "They get an email with a link to choose their own password (valid 72 hours).",
+    "setPasswordHint": "Set the password yourself and tell it to them.",
+    "title": "{{name}} is invited",
+    "sent": "The invite was emailed to {{email}}.",
+    "notSent": "The email to {{email}} couldn't be sent. Copy the link and send it another way.",
+    "linkHint": "You can also send this link yourself. It works once, until {{date}}.",
+    "copy": "Copy",
+    "copied": "Link copied",
+    "copyByHand": "Select the link and copy it",
+    "pending": "Invited",
+    "resend": "Send invite again",
+    "pendingSince": "Invited on {{date}} — hasn't chosen a password yet."
+  },
+  "setup": {
+    "title": "Set up your clinic",
+    "progress": "{{done}} of {{total}} done",
+    "hide": "Hide",
+    "hideForGood": "Don't show again",
+    "steps": {
+      "details": {
+        "title": "Clinic address and phone",
+        "hint": "Shown on printed documents"
+      },
+      "legal": {
+        "title": "Registered name and ՀՎՀՀ",
+        "hint": "For invoices"
+      },
+      "logo": {
+        "title": "Upload your logo",
+        "hint": "Printed at the top of documents"
+      },
+      "hours": {
+        "title": "Opening hours",
+        "hint": "And the lunch break, if any"
+      },
+      "prices": {
+        "title": "Check your prices",
+        "hint": "The starting list has typical Yerevan prices"
+      },
+      "staff": {
+        "title": "Invite your team",
+        "hint": "Dentists, reception, assistants"
+      },
+      "patient": {
+        "title": "Add a patient",
+        "hint": "Or your first real one"
+      },
+      "appointment": {
+        "title": "Book a visit",
+        "hint": "In the calendar"
+      }
+    }
   }
 }

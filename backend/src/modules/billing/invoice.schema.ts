@@ -18,6 +18,12 @@ export enum InvoiceStatus {
     CANCELLED = 'cancelled',
 }
 
+/** F22: how the whole-invoice discount is given. */
+export enum InvoiceDiscountType {
+    PERCENT = 'percent',
+    AMOUNT = 'amount',
+}
+
 /** Statuses a payment can be added to (and that can become overdue). */
 export const OPEN_STATUSES = [InvoiceStatus.ISSUED, InvoiceStatus.PARTIAL];
 
@@ -41,6 +47,10 @@ export class InvoiceItem {
 
     @Prop({ required: true, trim: true })
     description: string;
+
+    /** F22: the teeth this line is for (FDI) — from its chart entry, or chosen. */
+    @Prop({ type: [Number], default: undefined })
+    teeth?: number[];
 
     @Prop({ required: true, default: 1, min: 1 })
     quantity: number;
@@ -96,8 +106,21 @@ export class Invoice {
     @Prop({ required: true, min: 0 })
     subtotal: number;
 
+    /** Line discounts plus the invoice's own discount. */
     @Prop({ default: 0, min: 0 })
     discountTotal: number;
+
+    /** F22: a discount on the whole invoice, after line discounts — a percent or a sum. */
+    @Prop({ enum: InvoiceDiscountType })
+    invoiceDiscountType?: InvoiceDiscountType;
+
+    /** The percent (0–100), or for a sum its amount in minor units. */
+    @Prop({ min: 0 })
+    invoiceDiscountValue?: number;
+
+    /** What the invoice discount came to, in minor units (included in discountTotal). */
+    @Prop({ default: 0, min: 0 })
+    invoiceDiscount: number;
 
     @Prop({ default: 0, min: 0 })
     taxAmount: number;
@@ -148,6 +171,26 @@ export class Invoice {
     @Prop({ trim: true })
     cancelReason: string;
 
+    // ── F22: the patient's private link (no sign-in) ─────────────────────
+
+    /** Random, 32 bytes; kept so "copy link" gives the same link that was emailed. */
+    @Prop({ select: false })
+    shareToken?: string;
+
+    @Prop()
+    shareExpiresAt?: Date;
+
+    /** When the patient last opened the link. */
+    @Prop()
+    shareViewedAt?: Date;
+
+    /** The last email of the invoice: when and to whom. */
+    @Prop()
+    sentAt?: Date;
+
+    @Prop({ trim: true, lowercase: true })
+    sentTo?: string;
+
     /** Invoices written before 2026-10 stored decimals; converted once at startup. */
     @Prop({ enum: ['minor'], default: 'minor' })
     moneyUnits: string;
@@ -160,3 +203,4 @@ InvoiceSchema.index({ clinicId: 1, invoiceNumber: 1 }, { unique: true });
 InvoiceSchema.index({ clinicId: 1, status: 1 });
 InvoiceSchema.index({ clinicId: 1, patientId: 1 });
 InvoiceSchema.index({ clinicId: 1, createdAt: -1 });
+InvoiceSchema.index({ shareToken: 1 }, { unique: true, sparse: true });

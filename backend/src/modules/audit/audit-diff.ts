@@ -107,6 +107,7 @@ const RESPONSE_DETAILS = [
     'toothNumber',
     'counted',
     'difference',
+    'sentTo',
 ];
 
 export function pickDetails(body: unknown, response: unknown): Record<string, unknown> | undefined {

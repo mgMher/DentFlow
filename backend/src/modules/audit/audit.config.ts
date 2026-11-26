@@ -38,6 +38,8 @@ export const AUDIT_AREAS: Record<string, string | null> = {
     // Personal inbox; and patients' Telegram answers are logged by the service.
     NotificationsController: null,
     TelegramWebhookController: null,
+    // F22: the patient's invoice page has no signed-in user; opening it is kept on the invoice (shareViewedAt).
+    PublicInvoiceController: null,
 };
 
 export interface AuditRequest {

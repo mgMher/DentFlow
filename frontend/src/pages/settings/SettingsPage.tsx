@@ -45,7 +45,13 @@ import { Currency, WorkingHour, TreatmentRoom } from '../../types';
 import { useHttpState } from '../../hooks';
 import { isArmenianPhone } from '../../utils/validators';
 import RemindersTab from './RemindersTab';
+import ClinicDocumentsCard from '../../components/clinic/ClinicDocumentsCard';
+import ClosedDaysCard from '../../components/clinic/ClosedDaysCard';
+import { useSearchParams } from 'react-router-dom';
 import SupportAccessTab from './SupportAccessTab';
+
+/** F22: `/settings?tab=hours` opens a tab directly (the setup checklist links here). */
+const TAB_KEYS = ['profile', 'hours', 'rooms', 'regional', 'reminders', 'support'];
 
 interface TabPanelProps {
     children?: React.ReactNode;
@@ -80,7 +86,8 @@ const SettingsPage: React.FC = () => {
     const updateRoomState = useHttpState('UPDATE_ROOM');
     const savingRoom = createRoomState.loading || updateRoomState.loading;
 
-    const [activeTab, setActiveTab] = useState(0);
+    const [params] = useSearchParams();
+    const [activeTab, setActiveTab] = useState(() => Math.max(0, TAB_KEYS.indexOf(params.get('tab') ?? '')));
 
     // Clinic Profile form
     const [profileForm, setProfileForm] = useState({
@@ -143,6 +150,8 @@ const SettingsPage: React.FC = () => {
                             startTime: existing?.startTime || '09:00',
                             endTime: existing?.endTime || '18:00',
                             isOpen: existing?.isOpen ?? (index > 0 && index < 6),
+                            breakStart: existing?.breakStart || '',
+                            breakEnd: existing?.breakEnd || '',
                         };
                     }),
                 );
@@ -197,10 +206,25 @@ const SettingsPage: React.FC = () => {
         setWorkingHours(updated);
     };
 
-    const hoursInvalid = workingHours.some((wh) => wh.isOpen && wh.endTime <= wh.startTime);
+    /** F22: a break has both ends, inside the open hours. */
+    const breakInvalid = (wh: WorkingHour) => {
+        const start = wh.breakStart || '';
+        const end = wh.breakEnd || '';
+        if (!wh.isOpen || (!start && !end)) return false;
+        return !start || !end || end <= start || start <= wh.startTime || end >= wh.endTime;
+    };
+    const hoursInvalid = workingHours.some((wh) => (wh.isOpen && wh.endTime <= wh.startTime) || breakInvalid(wh));
 
     const handleSaveWorkingHours = () => {
-        dispatch(clinicActions.updateWorkingHours({ workingHours }));
+        dispatch(
+            clinicActions.updateWorkingHours({
+                workingHours: workingHours.map((wh) => ({
+                    ...wh,
+                    breakStart: wh.isOpen ? wh.breakStart || '' : '',
+                    breakEnd: wh.isOpen ? wh.breakEnd || '' : '',
+                })),
+            }),
+        );
     };
 
     // ── Treatment Rooms handlers ──
@@ -439,6 +463,7 @@ const SettingsPage: React.FC = () => {
                         </Button>
                     </Box>
                 </Paper>
+                <ClinicDocumentsCard clinic={clinic} />
             </TabPanel>
 
             {/* ── Working Hours Tab ── */}
@@ -447,14 +472,15 @@ const SettingsPage: React.FC = () => {
                     <Box sx={{ p: 2 }}>
                         <Typography variant="h6">{t('settings.workingHours')}</Typography>
                     </Box>
-                    <TableContainer>
-                        <Table>
+                    <TableContainer sx={{ overflowX: 'auto' }}>
+                        <Table sx={{ minWidth: 820 }}>
                             <TableHead>
                                 <TableRow>
-                                    <TableCell sx={{ width: '25%' }}>{t('settings.day')}</TableCell>
-                                    <TableCell sx={{ width: '25%' }}>{t('appointments.startTime')}</TableCell>
-                                    <TableCell sx={{ width: '25%' }}>{t('appointments.endTime')}</TableCell>
-                                    <TableCell sx={{ width: '25%' }}>{t('common.status')}</TableCell>
+                                    <TableCell>{t('settings.day')}</TableCell>
+                                    <TableCell>{t('appointments.startTime')}</TableCell>
+                                    <TableCell>{t('appointments.endTime')}</TableCell>
+                                    <TableCell>{t('settings.break')}</TableCell>
+                                    <TableCell>{t('common.status')}</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
@@ -498,6 +524,37 @@ const SettingsPage: React.FC = () => {
                                             />
                                         </TableCell>
                                         <TableCell>
+                                            {/* F22: the clinic's break that day (lunch); nobody is booked in it. */}
+                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                                <TextField
+                                                    type="time"
+                                                    size="small"
+                                                    value={wh.breakStart || ''}
+                                                    onChange={(e) => handleWorkingHoursChange(index, 'breakStart', e.target.value)}
+                                                    disabled={!wh.isOpen}
+                                                    error={breakInvalid(wh)}
+                                                    inputProps={{ 'aria-label': t('settings.breakFrom') }}
+                                                    sx={{ width: 120 }}
+                                                />
+                                                –
+                                                <TextField
+                                                    type="time"
+                                                    size="small"
+                                                    value={wh.breakEnd || ''}
+                                                    onChange={(e) => handleWorkingHoursChange(index, 'breakEnd', e.target.value)}
+                                                    disabled={!wh.isOpen}
+                                                    error={breakInvalid(wh)}
+                                                    inputProps={{ 'aria-label': t('settings.breakTo') }}
+                                                    sx={{ width: 120 }}
+                                                />
+                                            </Box>
+                                            {breakInvalid(wh) && (
+                                                <Typography variant="caption" color="error">
+                                                    {t('errors.breakOutsideHours')}
+                                                </Typography>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
                                             <FormControlLabel
                                                 control={
                                                     <Switch
@@ -532,6 +589,7 @@ const SettingsPage: React.FC = () => {
                         </Button>
                     </Box>
                 </Paper>
+                <ClosedDaysCard clinic={clinic} />
             </TabPanel>
 
             {/* ── Treatment Rooms Tab ── */}

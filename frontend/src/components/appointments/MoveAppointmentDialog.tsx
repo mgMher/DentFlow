@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { OVERRIDABLE_BOOKING } from '../../utils/apiError';
 import { useDispatch } from 'react-redux';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import { ArrowForward as ArrowIcon } from '@mui/icons-material';
@@ -79,10 +80,10 @@ const MoveAppointmentDialog: React.FC<MoveAppointmentDialogProps> = ({ move, den
             <DialogContent>
                 {update.error && (
                     <Alert
-                        severity={update.errorCode === 'appointmentOutsideHours' ? 'warning' : 'error'}
+                        severity={OVERRIDABLE_BOOKING.includes(update.errorCode ?? '') ? 'warning' : 'error'}
                         sx={{ mb: 2 }}
                         action={
-                            update.errorCode === 'appointmentOutsideHours' ? (
+                            OVERRIDABLE_BOOKING.includes(update.errorCode ?? '') ? (
                                 <Button color="inherit" size="small" onClick={() => confirm(true)}>
                                     {t('appointments.moveAnyway')}
                                 </Button>

@@ -77,6 +77,10 @@ export class UserProfile {
     @Prop({ default: true })
     isActive: boolean;
 
+    /** F22: invited by link and not joined yet (no password chosen). */
+    @Prop()
+    invitedAt?: Date;
+
     @Prop({ type: UserScheduleSchema })
     schedule: UserSchedule;
 }

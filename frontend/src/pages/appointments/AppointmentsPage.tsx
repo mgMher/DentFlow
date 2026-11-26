@@ -82,6 +82,9 @@ const AppointmentsPage: React.FC = () => {
     const dentists = useSelector((state: RootState) => state.staff.dentists);
     const rooms = useSelector((state: RootState) => state.schedule.rooms);
     const workingHours = useSelector((state: RootState) => state.clinic.clinic?.workingHours) ?? [];
+    const storedClosed = useSelector((state: RootState) => state.clinic.clinic?.closedDates);
+    const closedDates = useMemo(() => storedClosed ?? [], [storedClosed]);
+    const closedOn = useMemo(() => new Map(closedDates.map((d) => [d.date, d])), [closedDates]);
     const listLoading = useSelector((state: RootState) => state.http.loading.includes('GET_APPOINTMENTS'));
     const calendarLoading = useSelector((state: RootState) => state.http.loading.includes('GET_CALENDAR'));
 
@@ -212,6 +215,8 @@ const AppointmentsPage: React.FC = () => {
                         if (!day) return <Box key={`blank-${i}`} sx={{ minHeight: 96, borderRight: 1, borderBottom: 1, borderColor: 'divider' }} />;
                         const items = byDay.get(day) || [];
                         const selected = day === selectedDay;
+                        // F22: a day the clinic is closed.
+                        const holiday = closedOn.get(day);
                         return (
                             <Box
                                 key={day}
@@ -225,7 +230,7 @@ const AppointmentsPage: React.FC = () => {
                                     borderRight: 1,
                                     borderBottom: 1,
                                     borderColor: 'divider',
-                                    bgcolor: selected ? 'action.selected' : 'transparent',
+                                    bgcolor: selected ? 'action.selected' : holiday ? 'action.disabledBackground' : 'transparent',
                                     '&:hover': { bgcolor: 'action.hover' },
                                 }}
                             >
@@ -236,6 +241,11 @@ const AppointmentsPage: React.FC = () => {
                                 >
                                     {Number(day.slice(8))}
                                 </Typography>
+                                {holiday && (
+                                    <Typography variant="caption" color="text.secondary" component="div" noWrap sx={{ fontStyle: 'italic' }}>
+                                        {holiday.title || t('closedDays.closed')}
+                                    </Typography>
+                                )}
                                 {items.slice(0, MAX_PER_DAY_CELL).map((appt) => (
                                     <Box
                                         key={appt._id}
@@ -428,6 +438,7 @@ const AppointmentsPage: React.FC = () => {
                     rooms={rooms}
                     resourceId={gridResource}
                     workingHours={workingHours}
+                    closedDates={closedDates}
                     canEdit={canBook}
                     onMove={setMove}
                     onSelectSlot={setSlot}

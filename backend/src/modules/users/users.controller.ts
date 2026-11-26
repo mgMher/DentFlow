@@ -63,6 +63,14 @@ export class UsersController {
         return this.usersService.create(clinicId, dto);
     }
 
+    @Post(':id/invite')
+    @HttpCode(HttpStatus.OK)
+    @Roles(...STAFF_MANAGERS)
+    @ApiOperation({ summary: "F22: send a new invite link to someone who hasn't joined yet (the old one stops working)" })
+    resendInvite(@CurrentUser('clinicId') clinicId: string, @Param('id', ParseObjectIdPipe) id: Types.ObjectId) {
+        return this.usersService.resendInvite(clinicId, id.toString());
+    }
+
     @Get(':id')
     @ApiOperation({ summary: 'Get a user by ID' })
     @ApiResponse({ status: 200, description: 'User returned' })

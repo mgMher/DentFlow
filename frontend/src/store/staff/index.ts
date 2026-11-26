@@ -1,5 +1,6 @@
 import { call, put, select, takeLatest } from 'redux-saga/effects';
 import { AxiosResponse } from 'axios';
+import type { InviteShown } from '../../components/staff/StaffInviteDialog';
 import api from '../../api/axios';
 import { httpActions } from '../http';
 import { apiErrorMessage } from '../../utils/apiError';
@@ -13,6 +14,7 @@ const GET_STAFF_MEMBER = 'GET_STAFF_MEMBER';
 const GET_STAFF_MEMBER_SUCCESS = 'GET_STAFF_MEMBER_SUCCESS';
 const CLEAR_STAFF_MEMBER = 'CLEAR_STAFF_MEMBER';
 const CREATE_STAFF = 'CREATE_STAFF';
+const SET_STAFF_INVITE = 'SET_STAFF_INVITE';
 const UPDATE_STAFF = 'UPDATE_STAFF';
 const UPDATE_STAFF_STATUS = 'UPDATE_STAFF_STATUS';
 const RESET_STAFF_PASSWORD = 'RESET_STAFF_PASSWORD';
@@ -35,6 +37,8 @@ export const staffActions = {
     getStaffMember: (payload: string) => ({ type: GET_STAFF_MEMBER, payload }),
     clearStaffMember: () => ({ type: CLEAR_STAFF_MEMBER }),
     createStaff: (payload: any) => ({ type: CREATE_STAFF, payload }),
+    /** F22: the invite link to show after adding someone without a password (null hides it). */
+    setInvite: (payload: InviteShown | null) => ({ type: SET_STAFF_INVITE, payload }),
     updateStaff: (payload: { id: string; data: any }) => ({ type: UPDATE_STAFF, payload }),
     updateStaffStatus: (payload: { id: string; isActive: boolean; cancelUpcomingAppointments?: boolean }) => ({
         type: UPDATE_STAFF_STATUS,
@@ -115,7 +119,13 @@ function* createStaffSaga(action: any) {
     yield put(httpActions.removeError(action.type));
     yield put(httpActions.appendLoading(action.type));
     try {
-        yield call(service.create, action.payload);
+        const res: AxiosResponse = yield call(service.create, action.payload);
+        const created = res.data?.data ?? res.data;
+        if (created?.invite) {
+            yield put(
+                staffActions.setInvite({ ...created.invite, email: created.email, name: [created.firstName, created.lastName].filter(Boolean).join(' ') }),
+            );
+        }
         yield put(httpActions.removeLoading(action.type));
         yield put(httpActions.appendSuccess(action.type));
         yield call(refreshList);
@@ -226,6 +236,7 @@ interface StaffState {
     dentists: StaffMember[];
     total: number;
     lastQuery?: StaffQuery;
+    invite: InviteShown | null;
 }
 
 const initialState: StaffState = {
@@ -233,6 +244,7 @@ const initialState: StaffState = {
     current: null,
     dentists: [],
     total: 0,
+    invite: null,
 };
 
 export const staffReducer = (state = initialState, action: any): StaffState => {
@@ -250,6 +262,8 @@ export const staffReducer = (state = initialState, action: any): StaffState => {
             return { ...state, current: null };
         case GET_DENTISTS_SUCCESS:
             return { ...state, dentists: action.payload };
+        case SET_STAFF_INVITE:
+            return { ...state, invite: action.payload };
         default:
             return state;
     }

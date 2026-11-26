@@ -997,6 +997,29 @@ A patient with two finished visits by two dentists: visit 1 a filling (36) and a
 | PC-09 | Birthdays | Today / this week / this month | Clinic calendar; the age column says "turns N" | PASS (e2e + browser) |
 | PC-10 | Export | Admin: Export → Excel with a filter | File of the whole filtered list; audit entry with count and filters; reception gets no Export button (403 on the API) | PASS (e2e + browser) |
 | PC-11 | Phone | List and card at 375px | Cards with age, balance, visits; card header wraps; no sideways scroll | PASS (browser) |
+
+---
+
+## 44. F22 — invoices and clinic setup
+
+| ID | What to test | Steps | Expected | Status |
+|---|---|---|---|---|
+| IS-01 | Whole-invoice discount, percent | Lines 2 × 250,000 and 5,000, invoice discount 10% | Subtotal 505,000, "Invoice discount (10%)" −50,500, total 454,500 | PASS (e2e + browser) |
+| IS-02 | Discount as a sum; too large | 5,000 ֏ off a 50,000 draft; then 60,001 off 60,000 | Total 45,000; changing lines keeps the sum; too large refused | PASS (e2e) |
+| IS-03 | Teeth column | Bill a chart entry on 46 and 36; type "19" on a line | Line shows "36, 46"; 19 marked invalid and refused by the API | PASS (e2e + browser) |
+| IS-04 | Number prefix | Set prefix ԱԴ, make an invoice | `ԱԴ-2026-…`, counter continues; old numbers unchanged | PASS (e2e + browser) |
+| IS-05 | Send by email | Issued invoice → Send to patient → Send email | Email in the clinic's language with the total and a 30-day link; "last sent to" shown; audit entry without the token | PASS (e2e + browser) |
+| IS-06 | Copy link | Copy link twice | Same link both times; a draft can't be shared | PASS (e2e) |
+| IS-07 | Patient's page | Open the link signed out, browser in English | Clinic letterhead (logo, legal name, ՀՎՀՀ, bank), invoice in Armenian, print button; no phone or email of the patient; 375px no sideways scroll | PASS (e2e + browser) |
+| IS-08 | Withdraw / expiry | Withdraw the link; let one run out | "This link has expired or was withdrawn"; sharing again makes a new link | PASS (e2e + browser) |
+| IS-09 | Printed documents | Settings → Printed documents: logo, legal name, ՀՎՀՀ 1234, bank | Logo shrunk and previewed; 1234 flagged; saved; invoice, estimate and visit record print the letterhead | PASS (e2e + browser for the preview and the patient's page); estimate and visit record print not walked |
+| IS-10 | Staff invite | Add a dentist with "Send an invite link" | Dialog with the link (72 h); list shows "Invited"; resend makes the old link fail | PASS (e2e + browser) |
+| IS-11 | Joining | Open the invite link, choose a password | "Welcome to DentFlow" page; can sign in; "Invited" gone; audit "Joined by invite" | PASS (e2e + browser) |
+| IS-12 | Admin sets password | Admin sets a password for an invited member | Invite link stops working; member signs in with the admin's password | PASS (e2e) |
+| IS-13 | Clinic break | Mon–Fri break 13:00–14:00; try 08:00–09:30 | Saved; outside-hours break refused; calendar shades it in every column | PASS (e2e + browser) |
+| IS-14 | Booking in the break | Book 13:30 | Refused "That time is in the clinic's break" with "Book anyway"; free slots skip 12:45–13:45 | PASS (e2e + browser) |
+| IS-15 | Closed days | Add Armenian holidays 2027; add a day with a visit booked | 12 holidays added once; warning lists the booked day; booking refused (Book anyway allowed); no slots; banner on the day | PASS (e2e + browser) |
+| IS-16 | Setup checklist | New clinic: fill details, legal, logo, add a dentist and a patient, change a price | Steps tick off; links go to the right tab; Hide removes it | PASS (e2e + browser) |
 ---
 
 ## Known gaps (not bugs — not yet built)

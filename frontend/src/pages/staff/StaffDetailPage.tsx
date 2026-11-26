@@ -49,7 +49,11 @@ import {
 import { useAuth, useHttpState, usePermission } from '../../hooks';
 import StaffStatusDialog from './StaffStatusDialog';
 import StaffSecurityMenu from './StaffSecurityMenu';
-import { formatCurrency, getFullName, getInitials } from '../../utils/formatters';
+import { formatCurrency, formatDateTime, getFullName, getInitials } from '../../utils/formatters';
+import StaffInviteDialog from '../../components/staff/StaffInviteDialog';
+import api from '../../api/axios';
+import { toast } from 'react-toastify';
+import { apiErrorMessage } from '../../utils/apiError';
 import { formatArmenianPhone } from '../../utils/validators';
 import { EMAIL_PATTERN, isArmenianPhone } from '../../utils/validators';
 import { staffRefId } from '../../utils/staff';
@@ -132,6 +136,17 @@ const StaffDetailPage: React.FC = () => {
     }, [resetPassword.success]);
 
     const canManageStaff = can('manageStaff');
+    const invite = useSelector((state: RootState) => state.staff.invite);
+    const resendInvite = async () => {
+        if (!staff) return;
+        try {
+            const res = await api.post(`/users/${staff._id}/invite`);
+            const data = res.data?.data ?? res.data;
+            dispatch(staffActions.setInvite({ ...data, name: getFullName(staff.firstName, staff.lastName) }));
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        }
+    };
     // Members maintain their own working hours even without staff-management rights.
     const isSelf = !!staff && !!user && staffRefId(staff) === user._id;
     const canEditAvailability = canManageStaff || isSelf;
@@ -305,6 +320,23 @@ const StaffDetailPage: React.FC = () => {
                     </Button>
                 )}
             </PageHeader>
+            {/* F22: added by invite and not joined yet. */}
+            {staff.invitedAt && isActive && (
+                <Alert
+                    severity="info"
+                    sx={{ mb: 2 }}
+                    action={
+                        canManageStaff ? (
+                            <Button color="inherit" size="small" onClick={resendInvite}>
+                                {t('staffInvite.resend')}
+                            </Button>
+                        ) : undefined
+                    }
+                >
+                    {t('staffInvite.pendingSince', { date: formatDateTime(staff.invitedAt) })}
+                </Alert>
+            )}
+            <StaffInviteDialog invite={invite} onClose={() => dispatch(staffActions.setInvite(null))} />
 
             {statusError && (
                 <Alert severity="error" sx={{ mb: 2 }}>

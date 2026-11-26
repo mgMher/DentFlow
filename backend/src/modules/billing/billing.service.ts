@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { AnyBulkWriteOperation, Connection, FilterQuery, Model, PipelineStage, Types } from 'mongoose';
-import { Invoice, InvoiceDocument, InvoiceStatus, OPEN_STATUSES } from './invoice.schema';
+import { Invoice, InvoiceDiscountType, InvoiceDocument, InvoiceStatus, OPEN_STATUSES } from './invoice.schema';
 import { Payment, PaymentDocument, PaymentVoidType } from './payment.schema';
 import { Patient, PatientDocument } from 'src/modules/patients/patient.schema';
 import { patientSearchClauses } from 'src/modules/patients/patient-search';
@@ -65,7 +65,9 @@ const PAYMENT_POPULATE = [
 ];
 
 const ITEM_MONEY = ['unitPrice', 'total'] as const;
-const INVOICE_MONEY = ['subtotal', 'discountTotal', 'taxAmount', 'totalAmount', 'paidAmount'] as const;
+const INVOICE_MONEY = ['subtotal', 'discountTotal', 'invoiceDiscount', 'taxAmount', 'totalAmount', 'paidAmount'] as const;
+
+type InvoiceDiscount = { type?: InvoiceDiscountType; value?: number };
 
 /**
  * Recomputes the status from the amounts, inside an update pipeline, so a
@@ -142,6 +144,33 @@ export class BillingService implements OnModuleInit {
         await runOnce(this.connection, '2026-10-billing-integer-money', this.logger, () => this.convertToMinorUnits());
         await runOnce(this.connection, '2026-10-invoice-status-lifecycle', this.logger, () => this.migrateStatuses());
         await runOnce(this.connection, '2026-11-invoice-visits', this.logger, () => this.migrateVisits());
+        await runOnce(this.connection, '2026-11-invoice-line-teeth', this.logger, () => this.migrateLineTeeth());
+    }
+
+    /** F22: lines billing a chart entry show its teeth. */
+    private async migrateLineTeeth(): Promise<number> {
+        const invoices = await this.invoiceModel.collection
+            .find({ 'items.treatmentEntryId': { $ne: null } }, { projection: { items: 1 } })
+            .toArray();
+        const entryIds = invoices.flatMap((inv: any) => (inv.items ?? []).map((i: any) => i.treatmentEntryId).filter(Boolean));
+        if (!entryIds.length) return 0;
+        const entries = await this.entryModel.collection.find({ _id: { $in: entryIds } }, { projection: { teeth: 1 } }).toArray();
+        const teethOf = new Map(entries.map((e: any) => [String(e._id), e.teeth ?? []]));
+        const ops: AnyBulkWriteOperation[] = [];
+        for (const inv of invoices as any[]) {
+            let changed = false;
+            const items = (inv.items ?? []).map((i: any) => {
+                const teeth = i.treatmentEntryId ? teethOf.get(String(i.treatmentEntryId)) : undefined;
+                if (!i.teeth?.length && teeth?.length) {
+                    changed = true;
+                    return { ...i, teeth };
+                }
+                return i;
+            });
+            if (changed) ops.push({ updateOne: { filter: { _id: inv._id }, update: { $set: { items } } } });
+        }
+        if (ops.length) await this.invoiceModel.collection.bulkWrite(ops as any);
+        return ops.length;
     }
 
     /** F16: an invoice's one visit becomes its list of visits. */
@@ -224,6 +253,10 @@ export class BillingService implements OnModuleInit {
             unitPrice: major(item.unitPrice),
             total: major(item.total),
         }));
+        if (raw.invoiceDiscountType === InvoiceDiscountType.AMOUNT) out.invoiceDiscountValue = major(raw.invoiceDiscountValue);
+        // F22: whether the patient's link works now (the token itself never leaves through here).
+        out.shareActive = !!raw.shareExpiresAt && new Date(raw.shareExpiresAt) > new Date();
+        delete out.shareToken;
         out.balance = major((raw.totalAmount ?? 0) - (raw.paidAmount ?? 0));
         out.isOverdue =
             OPEN_STATUSES.includes(raw.status) && !!raw.dueDate && new Date(raw.dueDate) < todayStart;
@@ -264,7 +297,12 @@ export class BillingService implements OnModuleInit {
      * the same number, and the unique index turned the loser into a 500.
      */
     private async nextInvoiceNumber(clinicId: Types.ObjectId): Promise<string> {
-        const { timezone } = await this.clinicRefs.localeOf(clinicId);
+        const [{ timezone }, clinic] = await Promise.all([
+            this.clinicRefs.localeOf(clinicId),
+            // F22: the clinic's own prefix; the counter runs on whatever the prefix.
+            this.connection.collection('clinics').findOne({ _id: clinicId }, { projection: { invoicePrefix: 1 } }),
+        ]);
+        const prefix = (clinic?.invoicePrefix as string | undefined) || 'INV';
         const year = toClinicDateString(new Date(), timezone).slice(0, 4);
         const counters = this.connection.collection<{ _id: string; seq: number }>('counters');
         const key = `invoice:${clinicId}:${year}`;
@@ -276,7 +314,7 @@ export class BillingService implements OnModuleInit {
                     { upsert: true, returnDocument: 'after' },
                 );
                 const seq = (counter as any)?.value?.seq ?? (counter as any)?.seq;
-                return `INV-${year}-${String(seq).padStart(5, '0')}`;
+                return `${prefix}-${year}-${String(seq).padStart(5, '0')}`;
             } catch (err) {
                 // Two first invoices of the year: both upserts insert, one loses.
                 if (!isDuplicateKey(err) || attempt >= 2) throw err;
@@ -284,8 +322,12 @@ export class BillingService implements OnModuleInit {
         }
     }
 
-    /** Lines, subtotal, discount and total in integer minor units. */
-    private calculateTotals(items: InvoiceItemDto[], taxAmount: number, currency: Currency) {
+    /**
+     * Lines, subtotal, discounts and total in integer minor units. F22: the
+     * invoice discount applies to what is left after line discounts, and
+     * can't be more than that.
+     */
+    private calculateTotals(items: InvoiceItemDto[], taxAmount: number, currency: Currency, invoiceDiscount: InvoiceDiscount = {}) {
         let subtotal = 0;
         let discountTotal = 0;
 
@@ -304,6 +346,7 @@ export class BillingService implements OnModuleInit {
                 appointmentId: item.appointmentId ? new Types.ObjectId(item.appointmentId) : undefined,
                 dentistId: item.dentistId ? new Types.ObjectId(item.dentistId) : undefined,
                 description: item.description,
+                teeth: item.teeth?.length ? [...new Set(item.teeth)].sort((a, b) => a - b) : undefined,
                 quantity,
                 unitPrice,
                 discount,
@@ -312,7 +355,33 @@ export class BillingService implements OnModuleInit {
         });
 
         const tax = toMinor(taxAmount, currency);
-        return { calculatedItems, subtotal, discountTotal, taxAmount: tax, totalAmount: subtotal - discountTotal + tax };
+        const net = subtotal - discountTotal;
+        const { type, value = 0 } = invoiceDiscount;
+        let whole = 0;
+        let storedValue: number | undefined;
+        if (type && value > 0) {
+            if (type === InvoiceDiscountType.PERCENT) {
+                if (value > 100) throw new BadRequestException(errorBody('invoiceDiscountTooLarge', 'A discount cannot be over 100%'));
+                whole = roundMinor((net * value) / 100);
+                storedValue = value;
+            } else {
+                whole = toMinor(value, currency);
+                storedValue = whole;
+            }
+            if (whole > net) {
+                throw new BadRequestException(errorBody('invoiceDiscountTooLarge', 'The discount is more than the invoice'));
+            }
+        }
+        return {
+            calculatedItems,
+            subtotal,
+            discountTotal: discountTotal + whole,
+            invoiceDiscount: whole,
+            invoiceDiscountType: storedValue !== undefined ? type : undefined,
+            invoiceDiscountValue: storedValue,
+            taxAmount: tax,
+            totalAmount: net - whole + tax,
+        };
     }
 
     /**
@@ -323,7 +392,7 @@ export class BillingService implements OnModuleInit {
     private async resolveLines(clinicId: Types.ObjectId, patientId: Types.ObjectId, items: InvoiceItemDto[]): Promise<InvoiceItemDto[]> {
         const entryIds = items.map((i) => i.treatmentEntryId).filter(isSet);
         const entries = entryIds.length
-            ? await this.entryModel.find({ _id: { $in: entryIds.map(asId) }, clinicId, patientId }).select('appointmentId dentistId').lean()
+            ? await this.entryModel.find({ _id: { $in: entryIds.map(asId) }, clinicId, patientId }).select('appointmentId dentistId teeth').lean()
             : [];
         const entryOf = new Map(entries.map((e) => [String(e._id), e]));
         const typedVisits = [...new Set(items.filter((i) => !i.treatmentEntryId && i.appointmentId).map((i) => i.appointmentId!))];
@@ -338,6 +407,8 @@ export class BillingService implements OnModuleInit {
                 ...item,
                 appointmentId: entry ? (entry.appointmentId ? String(entry.appointmentId) : undefined) : item.appointmentId,
                 dentistId: item.dentistId ?? (entry?.dentistId ? String(entry.dentistId) : undefined),
+                // F22: a chart entry's line shows its teeth unless others were chosen.
+                teeth: item.teeth?.length ? item.teeth : entry?.teeth?.length ? entry.teeth : undefined,
             };
         });
     }
@@ -430,7 +501,10 @@ export class BillingService implements OnModuleInit {
         const visits = this.visitsOf(asked, items);
 
         const currency = await this.billingCurrency(clinicId, dto.currency);
-        const totals = this.calculateTotals(items, dto.taxAmount ?? 0, currency);
+        const totals = this.calculateTotals(items, dto.taxAmount ?? 0, currency, {
+            type: dto.invoiceDiscountType,
+            value: dto.invoiceDiscountValue,
+        });
         if (dto.issue && totals.totalAmount <= 0) {
             throw new BadRequestException(errorBody('invoiceEmpty', 'An invoice needs a total above zero to be issued'));
         }
@@ -451,6 +525,9 @@ export class BillingService implements OnModuleInit {
                 items: totals.calculatedItems,
                 subtotal: totals.subtotal,
                 discountTotal: totals.discountTotal,
+                invoiceDiscount: totals.invoiceDiscount,
+                invoiceDiscountType: totals.invoiceDiscountType,
+                invoiceDiscountValue: totals.invoiceDiscountValue,
                 taxAmount: totals.taxAmount,
                 totalAmount: totals.totalAmount,
                 paidAmount: 0,
@@ -546,7 +623,8 @@ export class BillingService implements OnModuleInit {
         let claimed: string[] = [];
         let released: string[] = [];
 
-        if (dto.items || dto.taxAmount !== undefined) {
+        const discountAsked = dto.invoiceDiscountType !== undefined || dto.invoiceDiscountValue !== undefined;
+        if (dto.items || dto.taxAmount !== undefined || discountAsked) {
             let items = dto.items;
             if (items) {
                 await this.clinicRefs.assertTreatments(clinicId, items.map((i) => i.treatmentId).filter(isSet));
@@ -562,22 +640,41 @@ export class BillingService implements OnModuleInit {
                 appointmentId: i.appointmentId?.toString(),
                 dentistId: i.dentistId?.toString(),
                 description: i.description,
+                teeth: i.teeth,
                 quantity: i.quantity,
                 unitPrice: toMajor(i.unitPrice, invoice.currency),
                 discount: i.discount,
             }));
+            const currentType = invoice.invoiceDiscountType;
+            const type = dto.invoiceDiscountType ?? currentType;
+            const value =
+                dto.invoiceDiscountValue ??
+                (type !== currentType
+                    ? 0
+                    : currentType === InvoiceDiscountType.AMOUNT
+                      ? toMajor(invoice.invoiceDiscountValue ?? 0, invoice.currency)
+                      : invoice.invoiceDiscountValue ?? 0);
             const totals = this.calculateTotals(
                 items ?? currentItems,
                 dto.taxAmount ?? toMajor(invoice.taxAmount, invoice.currency),
                 invoice.currency,
+                { type, value },
             );
             Object.assign($set, {
                 items: totals.calculatedItems,
                 subtotal: totals.subtotal,
                 discountTotal: totals.discountTotal,
+                invoiceDiscount: totals.invoiceDiscount,
                 taxAmount: totals.taxAmount,
                 totalAmount: totals.totalAmount,
             });
+            if (totals.invoiceDiscountType) {
+                $set.invoiceDiscountType = totals.invoiceDiscountType;
+                $set.invoiceDiscountValue = totals.invoiceDiscountValue;
+            } else {
+                $unset.invoiceDiscountType = '';
+                $unset.invoiceDiscountValue = '';
+            }
 
             if (items) {
                 const before = this.entryIdsOf(currentItems);

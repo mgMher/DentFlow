@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+    ToggleButton,
+    ToggleButtonGroup,
     Alert,
     Autocomplete,
     Box,
@@ -37,10 +39,11 @@ import { formatCurrency, formatDate, formatTime } from '../../utils/formatters';
 import { catalogName } from '../../utils/appointments';
 import { staffName } from '../../utils/references';
 import UnbilledWorkPicker, { entryPrice } from '../../components/billing/UnbilledWorkPicker';
-import { teethLabel } from '../../utils/dental';
-import { fitsCurrency, lineTotal, minorDigits } from '../../utils/billing';
+import { ALL_TEETH, teethLabel } from '../../utils/dental';
+import { fitsCurrency, invoiceDiscountLabel, lineTotal, minorDigits } from '../../utils/billing';
+import { CURRENCY_SYMBOLS } from '../../utils/constants';
 import { stickyActionsSx } from '../../utils/tableSx';
-import { Currency, Treatment, TreatmentEntry } from '../../types';
+import { Currency, InvoiceDiscountType, Treatment, TreatmentEntry } from '../../types';
 
 interface Line {
     key: number;
@@ -51,15 +54,24 @@ interface Line {
     /** F16: "visit 22.11 · Dr X" under a chart line. */
     origin?: string;
     description: string;
+    /** F22: "36, 46" — the teeth column. */
+    teeth: string;
     quantity: string;
     unitPrice: string;
     discount: string;
 }
 
 let nextKey = 1;
-const emptyLine = (): Line => ({ key: nextKey++, description: '', quantity: '1', unitPrice: '', discount: '0' });
+const emptyLine = (): Line => ({ key: nextKey++, description: '', teeth: '', quantity: '1', unitPrice: '', discount: '0' });
 
 const num = (value: string) => (value.trim() === '' ? NaN : Number(value));
+
+/** F22: "36, 46" or "36 46" → [36, 46]; null when something isn't an FDI tooth. */
+const parseTeeth = (value: string): number[] | null => {
+    const parts = value.split(/[\s,;]+/).filter(Boolean);
+    const teeth = parts.map(Number);
+    return teeth.every((n) => ALL_TEETH.includes(n)) ? Array.from(new Set(teeth)).sort((a, b) => a - b) : null;
+};
 
 /**
  * New invoice, or edit a draft (`/billing/:id/edit`). The currency is the
@@ -93,6 +105,9 @@ const InvoiceEditorPage: React.FC = () => {
     const [dueDate, setDueDate] = useState('');
     const [notes, setNotes] = useState('');
     const [lines, setLines] = useState<Line[]>([emptyLine()]);
+    // F22: a discount on the whole invoice, after line discounts.
+    const [discType, setDiscType] = useState<InvoiceDiscountType>('percent');
+    const [discValue, setDiscValue] = useState('');
     const [touched, setTouched] = useState(false);
     const [unbilled, setUnbilled] = useState<TreatmentEntry[] | null>(null);
     const filled = useRef(false);
@@ -111,6 +126,10 @@ const InvoiceEditorPage: React.FC = () => {
         setPatientId(typeof draft.patientId === 'string' ? draft.patientId : draft.patientId._id);
         setDueDate(draft.dueDate ? draft.dueDate.slice(0, 10) : '');
         setNotes(draft.notes || '');
+        if (draft.invoiceDiscountType) {
+            setDiscType(draft.invoiceDiscountType);
+            setDiscValue(String(draft.invoiceDiscountValue ?? ''));
+        }
         setLines(
             draft.items.map((item) => ({
                 key: nextKey++,
@@ -119,6 +138,7 @@ const InvoiceEditorPage: React.FC = () => {
                 appointmentId: item.appointmentId ? String(item.appointmentId) : undefined,
                 origin: item.treatmentEntryId ? t('billing.fromChart') : undefined,
                 description: item.description,
+                teeth: item.teeth?.join(', ') ?? '',
                 quantity: String(item.quantity),
                 unitPrice: String(item.unitPrice),
                 discount: String(item.discount),
@@ -197,7 +217,9 @@ const InvoiceEditorPage: React.FC = () => {
                 origin: visit
                     ? t('billing.visitOf', { date: formatDate(visit.startTime), dentist: staffName(e.dentistId) })
                     : t('billing.fromChart'),
-                description: teeth ? `${e.treatmentName} — ${teeth}` : e.treatmentName,
+                // F22: the teeth have their own column now.
+                description: e.treatmentName,
+                teeth,
                 quantity: String(quantity),
                 unitPrice: price != null ? String(price) : '',
                 discount: String(discount),
@@ -215,8 +237,19 @@ const InvoiceEditorPage: React.FC = () => {
             subtotal += t2.gross;
             discount += t2.discount;
         });
-        return { subtotal, discount, total: subtotal - discount };
-    }, [lines, digits]);
+        const net = subtotal - discount;
+        const value = num(discValue) || 0;
+        const factor = 10 ** digits;
+        const whole = value > 0 ? (discType === 'percent' ? Math.round((net * value) / 100 * factor) / factor : value) : 0;
+        return { subtotal, discount, net, whole, total: net - whole };
+    }, [lines, digits, discType, discValue]);
+
+    const discValueNum = num(discValue);
+    const discountError =
+        discValue.trim() !== '' &&
+        (!Number.isFinite(discValueNum) ||
+            discValueNum < 0 ||
+            (discType === 'percent' ? discValueNum > 100 : !fitsCurrency(discValueNum, digits) || discValueNum > totals.net));
 
     const lineError = (l: Line) => {
         const qty = num(l.quantity);
@@ -227,9 +260,11 @@ const InvoiceEditorPage: React.FC = () => {
             quantity: !Number.isInteger(qty) || qty < 1,
             unitPrice: !fitsCurrency(price, digits) || price < 0,
             discount: !Number.isFinite(disc) || disc < 0 || disc > 100,
+            teeth: parseTeeth(l.teeth) === null,
         };
     };
-    const valid = !!patientId && lines.length > 0 && lines.every((l) => !Object.values(lineError(l)).some(Boolean));
+    const valid =
+        !!patientId && lines.length > 0 && lines.every((l) => !Object.values(lineError(l)).some(Boolean)) && !discountError;
 
     const submit = (issue: boolean) => {
         setTouched(true);
@@ -240,19 +275,26 @@ const InvoiceEditorPage: React.FC = () => {
             // A chart line's visit is its entry's (the server knows it); a typed line's is chosen.
             appointmentId: l.treatmentEntryId ? undefined : l.appointmentId,
             description: l.description.trim(),
+            teeth: parseTeeth(l.teeth) ?? [],
             quantity: num(l.quantity),
             unitPrice: num(l.unitPrice),
             discount: num(l.discount) || 0,
         }));
+        const value = num(discValue) || 0;
+        const wholeDiscount = { invoiceDiscountType: value > 0 ? discType : undefined, invoiceDiscountValue: value };
         if (editing && id) {
             dispatch(
-                billingActions.updateInvoice({ id, data: { items, dueDate: dueDate || '', notes: notes.trim() } }),
+                billingActions.updateInvoice({
+                    id,
+                    data: { items, dueDate: dueDate || '', notes: notes.trim(), ...wholeDiscount },
+                }),
             );
         } else {
             dispatch(
                 billingActions.createInvoice({
                     patientId,
                     items,
+                    ...(value > 0 ? wholeDiscount : {}),
                     dueDate: dueDate || undefined,
                     notes: notes.trim() || undefined,
                     issue,
@@ -340,10 +382,11 @@ const InvoiceEditorPage: React.FC = () => {
                     </Box>
                 </Box>
                 <TableContainer sx={{ overflowX: 'auto' }}>
-                    <Table size="small" sx={{ minWidth: 760 }}>
+                    <Table size="small" sx={{ minWidth: 880 }}>
                         <TableHead>
                             <TableRow>
                                 <TableCell sx={{ minWidth: 260 }}>{t('treatments.description')}</TableCell>
+                                <TableCell sx={{ width: 120 }}>{t('billing.teeth')}</TableCell>
                                 <TableCell align="center" sx={{ width: 90 }}>{t('billing.quantity')}</TableCell>
                                 <TableCell align="right" sx={{ width: 140 }}>{t('billing.unitPrice')}</TableCell>
                                 <TableCell align="right" sx={{ width: 100 }}>{t('billing.discountPercent')}</TableCell>
@@ -414,6 +457,16 @@ const InvoiceEditorPage: React.FC = () => {
                                         <TableCell>
                                             <TextField
                                                 size="small"
+                                                value={line.teeth}
+                                                placeholder="36, 46"
+                                                onChange={(e) => setLine(line.key, { teeth: e.target.value })}
+                                                error={err?.teeth ?? parseTeeth(line.teeth) === null}
+                                                inputProps={{ maxLength: 120, 'aria-label': t('billing.teeth') }}
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <TextField
+                                                size="small"
                                                 type="number"
                                                 value={line.quantity}
                                                 onChange={(e) => setLine(line.key, { quantity: e.target.value })}
@@ -474,6 +527,45 @@ const InvoiceEditorPage: React.FC = () => {
                                 −{formatCurrency(totals.discount, currency)}
                             </Typography>
                         </Box>
+                    )}
+                    {/* F22: a discount on the whole invoice, as a percent or a sum. */}
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: { xs: '100%', sm: 300 } }}>
+                        <Typography color="text.secondary" sx={{ mr: 'auto' }}>
+                            {t('billing.invoiceDiscount')}
+                        </Typography>
+                        <TextField
+                            size="small"
+                            type="number"
+                            value={discValue}
+                            onChange={(e) => setDiscValue(e.target.value)}
+                            error={discountError}
+                            placeholder="0"
+                            inputProps={{ min: 0, step: discType === 'percent' ? 1 : step, 'aria-label': t('billing.invoiceDiscount') }}
+                            sx={{ width: 110 }}
+                        />
+                        <ToggleButtonGroup
+                            size="small"
+                            exclusive
+                            value={discType}
+                            onChange={(_e, v) => v && setDiscType(v)}
+                            aria-label={t('billing.invoiceDiscountKind')}
+                        >
+                            <ToggleButton value="percent">%</ToggleButton>
+                            <ToggleButton value="amount">{CURRENCY_SYMBOLS[currency] ?? currency}</ToggleButton>
+                        </ToggleButtonGroup>
+                    </Box>
+                    {totals.whole > 0 && (
+                        <Box sx={{ display: 'flex', gap: 4, width: { xs: '100%', sm: 300 } }}>
+                            <Typography color="text.secondary">
+                                {invoiceDiscountLabel(t, { invoiceDiscountType: discType, invoiceDiscountValue: num(discValue) })}
+                            </Typography>
+                            <Typography sx={{ ml: 'auto', color: 'error.main' }}>−{formatCurrency(totals.whole, currency)}</Typography>
+                        </Box>
+                    )}
+                    {discountError && (
+                        <Typography variant="caption" color="error" sx={{ width: { xs: '100%', sm: 300 }, textAlign: 'right' }}>
+                            {t('errors.invoiceDiscountTooLarge')}
+                        </Typography>
                     )}
                     <Divider sx={{ width: { xs: '100%', sm: 300 } }} />
                     <Box sx={{ display: 'flex', gap: 4, width: { xs: '100%', sm: 300 } }}>

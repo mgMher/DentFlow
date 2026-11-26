@@ -18,6 +18,8 @@ export interface StaffFormData {
 }
 
 export interface StaffCreateFormData extends StaffFormData {
+    /** F22: email a link so they choose their own password (the default). */
+    invite: boolean;
     password: string;
     confirmPassword: string;
 }
@@ -35,6 +37,7 @@ export const emptyStaffForm: StaffFormData = {
 
 export const emptyStaffCreateForm: StaffCreateFormData = {
     ...emptyStaffForm,
+    invite: true,
     password: '',
     confirmPassword: '',
 };
@@ -80,7 +83,8 @@ export const toStaffPayload = (data: StaffFormData) => ({
 export const toStaffCreatePayload = (data: StaffCreateFormData) => {
     const payload: Record<string, unknown> = {
         ...toStaffPayload(data),
-        password: data.password,
+        // F22: no password → the API emails an invite link instead.
+        ...(data.invite ? {} : { password: data.password }),
     };
 
     for (const field of ['patronymic', 'phone', 'specialization', 'licenseNumber']) {

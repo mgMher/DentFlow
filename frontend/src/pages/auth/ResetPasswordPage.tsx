@@ -13,6 +13,8 @@ const ResetPasswordPage: React.FC = () => {
     const { t } = useTranslation();
     const [params] = useSearchParams();
     const token = params.get('token') ?? '';
+    // F22: a new member's first password (the invite link), not a reset.
+    const invite = params.get('invite') === '1';
     const [password, setPassword] = useState('');
     const [repeat, setRepeat] = useState('');
     const [show, setShow] = useState(false);
@@ -48,12 +50,15 @@ const ResetPasswordPage: React.FC = () => {
     );
 
     return (
-        <AuthShell title={t('security.resetTitle')} subtitle={done || !token ? undefined : t('security.resetSubtitle')}>
+        <AuthShell
+            title={t(invite ? 'security.inviteTitle' : 'security.resetTitle')}
+            subtitle={done || !token ? undefined : t(invite ? 'security.inviteSubtitle' : 'security.resetSubtitle')}
+        >
             {!token ? (
                 <Alert severity="error">{t('errors.resetLinkInvalid')}</Alert>
             ) : done ? (
                 <>
-                    <Alert severity="success" sx={{ mb: 2 }}>{t('security.resetDone')}</Alert>
+                    <Alert severity="success" sx={{ mb: 2 }}>{t(invite ? 'security.inviteDone' : 'security.resetDone')}</Alert>
                     <Button component={RouterLink} to="/login" fullWidth variant="contained" size="large">{t('auth.login')}</Button>
                 </>
             ) : (
@@ -61,7 +66,11 @@ const ResetPasswordPage: React.FC = () => {
                     {error && (
                         <Alert severity="error" sx={{ mb: 2 }}>
                             {error}{' '}
-                            <Link component={RouterLink} to="/forgot-password">{t('security.requestNewLink')}</Link>
+                            {invite ? (
+                                t('security.inviteAskAgain')
+                            ) : (
+                                <Link component={RouterLink} to="/forgot-password">{t('security.requestNewLink')}</Link>
+                            )}
                         </Alert>
                     )}
                     <TextField

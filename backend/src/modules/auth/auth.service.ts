@@ -25,7 +25,7 @@ import { AuditService } from '../audit/audit.service';
 import { MailService } from 'src/common/mail/mail.service';
 import { ClinicStatusService } from 'src/common/clinic-refs/clinic-status.service';
 import { TwoFactorService } from './two-factor.service';
-import { inviteEmail, resetEmail } from './reset-email';
+import { inviteEmail, resetEmail, staffInviteEmail } from './reset-email';
 import { createHash, randomBytes } from 'crypto';
 
 export const PASSWORD_HASH_COST = 12;
@@ -45,6 +45,8 @@ const RESET_MINUTES = 60;
 export const TRIAL_DAYS = 30;
 /** A link to choose the first password (new platform admin) lasts a day. */
 const INVITE_HOURS = 24;
+/** F22: a new staff member's link to choose their password. */
+export const STAFF_INVITE_HOURS = 72;
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 @Injectable()
@@ -272,23 +274,30 @@ export class AuthService implements OnModuleInit {
      * first password of a new platform admin (a day). A new link replaces an
      * earlier one. Also used by the platform console (F13).
      */
-    async sendPasswordLink(user: Pick<UserDocument, '_id' | 'email' | 'firstName' | 'clinicId'>, invite = false): Promise<boolean> {
+    async sendPasswordLink(
+        user: Pick<UserDocument, '_id' | 'email' | 'firstName' | 'clinicId'>,
+        kind: 'reset' | 'platform' | 'staff' = 'reset',
+    ): Promise<{ sent: boolean; link: string; expiresAt: Date }> {
         const token = randomBytes(32).toString('base64url');
-        const minutes = invite ? INVITE_HOURS * 60 : RESET_MINUTES;
-        await this.userModel.updateOne(
-            { _id: user._id },
-            { $set: { resetTokenHash: hashToken(token), resetTokenExpiresAt: new Date(Date.now() + minutes * 60_000) } },
-        );
+        const minutes = kind === 'staff' ? STAFF_INVITE_HOURS * 60 : kind === 'platform' ? INVITE_HOURS * 60 : RESET_MINUTES;
+        const expiresAt = new Date(Date.now() + minutes * 60_000);
+        await this.userModel.updateOne({ _id: user._id }, { $set: { resetTokenHash: hashToken(token), resetTokenExpiresAt: expiresAt } });
         const clinic = user.clinicId ? await this.clinicModel.findById(user.clinicId).select('name language').lean() : null;
-        const link = `${(process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/$/, '')}/reset-password?token=${token}`;
+        const base = (process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/$/, '');
+        const link = `${base}/reset-password?token=${token}${kind === 'reset' ? '' : '&invite=1'}`;
         const name = user.firstName || user.email;
-        const mail = invite ? inviteEmail(clinic?.language, name, link, INVITE_HOURS) : resetEmail(clinic?.language, name, clinic?.name ?? 'DentFlow', link, minutes);
+        const mail =
+            kind === 'staff'
+                ? staffInviteEmail(clinic?.language, name, clinic?.name ?? 'DentFlow', link, STAFF_INVITE_HOURS)
+                : kind === 'platform'
+                  ? inviteEmail(clinic?.language, name, link, INVITE_HOURS)
+                  : resetEmail(clinic?.language, name, clinic?.name ?? 'DentFlow', link, minutes);
         try {
             await this.mail.send({ to: user.email, ...mail });
-            return true;
+            return { sent: true, link, expiresAt };
         } catch (err) {
             this.logger.error(`Password email to user ${user._id} failed: ${(err as Error).message}`);
-            return false;
+            return { sent: false, link, expiresAt };
         }
     }
 
@@ -304,7 +313,12 @@ export class AuthService implements OnModuleInit {
         if (!user) throw new BadRequestException(errorBody('resetLinkInvalid', 'This link has expired or was already used'));
         await this.sessions.revokeAllForUser(user._id);
         await this.twoFactor.forgetTrustedDevices(user._id);
-        await this.auditSignIn('auth.passwordReset', user, meta);
+        // F22: an invited member chose their password — they have joined.
+        const invited = await this.profileModel.findOneAndUpdate(
+            { authId: user._id, invitedAt: { $exists: true } },
+            { $unset: { invitedAt: '' } },
+        );
+        await this.auditSignIn(invited ? 'auth.inviteAccepted' : 'auth.passwordReset', user, meta);
         return { reset: true };
     }
 

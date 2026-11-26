@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { OVERRIDABLE_BOOKING } from '../../utils/apiError';
 import { useDispatch, useSelector } from 'react-redux';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
@@ -303,10 +304,10 @@ const AppointmentFormDialog: React.FC<AppointmentFormDialogProps> = ({
                     )}
                     {error && (
                         <Alert
-                            severity={errorCode === 'appointmentOutsideHours' ? 'warning' : 'error'}
+                            severity={OVERRIDABLE_BOOKING.includes(errorCode ?? '') ? 'warning' : 'error'}
                             sx={{ mb: 2 }}
                             action={
-                                errorCode === 'appointmentOutsideHours' ? (
+                                OVERRIDABLE_BOOKING.includes(errorCode ?? '') ? (
                                     <Button color="inherit" size="small" onClick={() => submit(getValues(), true)}>
                                         {t('appointments.bookAnyway')}
                                     </Button>

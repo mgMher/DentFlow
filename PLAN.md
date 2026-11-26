@@ -276,7 +276,7 @@ built from treatment entries. Reports come after billing because they read billi
 | F19 | ✅ Treatments in the clinic's language, Armenian default catalog with numbered codes, the clinic's own categories, price per tooth / jaw / visit — built 2026-11-26, see below | English name required, US codes |
 | F20 | ✅ Chart: planned work always in a plan, tooth drawings, several teeth at once, new states and marks, ICD-10 diagnoses — built 2026-11-26, see below | Two "planned" lists; abstract squares |
 | F21 | ✅ Patient card (balance, next / last visit, treating dentist, quick actions) and patient list (age, balance, next visit, filters: debt, recall, birthday, dentist; admin export) — built 2026-11-26, see below | Reception works from the card |
-| F22 | Invoices (discount, tooth, number prefix, send) and clinic setup (logo, ՀՎՀՀ, bank, staff invite links, breaks and holidays, setup checklist) — planned (review phase 2) | Documents and onboarding |
+| F22 | ✅ Invoices (whole-invoice discount, teeth column, number prefix, sent by email / private link) and clinic setup (logo, legal name, ՀՎՀՀ, bank on printed documents; staff invite links; clinic break and closed days; setup checklist) — built 2026-11-27, see below | Documents and onboarding |
 
 ### F1 — Treatment plans — ✅ built 2026-11-12, branch `feat/f1-treatment-plans`
 
@@ -662,6 +662,42 @@ Decisions (agreed 2026-11-26): a treating dentist on the patient, filled by the 
   - card summary, book (prefilled), take payment, call;
   - 375px for the card and list.
 - [ ] Not built: sorting by balance or next visit; a "never visited" recall list; SMS / Telegram greetings from the birthday list; picking the export's columns
+
+### F22 — Invoices and clinic setup — ✅ built 2026-11-27, branch `feat/f22-invoices-setup` (stacked on F21)
+
+Decisions (agreed 2026-11-26): the invoice goes to the patient as a private read-only link (emailed, or copied to send by Viber / WhatsApp / Telegram), valid 30 days and revocable — no PDF attachment; new staff get an invite link (72 hours) and choose their own password, while an admin can still set one; a clinic break per weekday plus a list of closed days, with Armenia's public holidays one click away; one whole-invoice discount as a percent or a sum, and numbers `<prefix>-<year>-<counter>` with the prefix in settings.
+
+- [x] **Whole-invoice discount** (`invoiceDiscountType` `percent` | `amount`, `invoiceDiscountValue`):
+  - applied after line discounts; `invoiceDiscount` is what it came to and is part of `discountTotal`;
+  - a percent over 100 or a sum over the invoice is refused (`invoiceDiscountTooLarge`);
+  - editable on drafts (value 0 removes it); shown as "Invoice discount (10%)" on screen, in print and on the patient's page;
+  - commission needs no change: it splits what was paid by each line's share.
+- [x] **Teeth column**: `InvoiceItem.teeth` (FDI only). A line billing a chart entry takes the entry's teeth (the description no longer carries them); typed lines get a "36, 46" field. A one-off migration (`2026-11-invoice-line-teeth`) fills older lines from their entries.
+- [x] **Number prefix**: `Clinic.invoicePrefix` (1–10 letters or digits, any script; default `INV`). The yearly counter keeps running when the prefix changes; old invoices keep their numbers.
+- [x] **Sending the invoice** (issued, part-paid or paid only):
+  - `POST /billing/invoices/:id/share` makes or extends the link (30 days); `DELETE …/share` withdraws it at once; `POST …/send` emails it (to the patient's email or one typed) in the clinic's language;
+  - the token is random (32 bytes), stored on the invoice (`select: false`), never in responses other than the link itself or in the audit log;
+  - `GET /public/invoices/:token` (no sign-in, rate-limited): clinic letterhead, the patient's name and the invoice only; opening it sets `shareViewedAt`;
+  - the page `/i/:token` shows in the clinic's language, prints cleanly, works at 375px;
+  - the invoice page has **Send to patient**: email, copy link, withdraw, and "last sent to … / opened on … / works until …".
+- [x] **Printed documents**: `Clinic.legalName`, `taxId` (ՀՎՀՀ, 8 digits), `bankName`, `bankAccount`, and `logo` (uploaded, shrunk in the browser to 600×200, PNG or JPEG data URL ≤ 300,000 chars). One `ClinicLetterhead` on the invoice (with bank), the treatment estimate, the visit record and the patient's page. Settings → Clinic profile → "Printed documents" with a live preview.
+- [x] **Staff invited by link**:
+  - `POST /users` without `password` creates the member with `invitedAt`, emails a 72-hour link (`/reset-password?token=…&invite=1`) and returns it so the admin can copy it;
+  - `POST /users/:id/invite` sends a new link (the old one stops working); refused once they have joined (`alreadyJoined`);
+  - choosing the password clears `invitedAt` and logs `auth.inviteAccepted`; an admin setting a password also cancels the invite;
+  - the add-staff form defaults to "Send an invite link"; the list shows "Invited" with "Send invite again"; the member's page says since when.
+- [x] **Clinic break and closed days**:
+  - `WorkingHour.breakStart` / `breakEnd` (both or neither, inside the opening hours — `breakOutsideHours`);
+  - `PUT /clinics/current/closed-dates` replaces the list (each day once, in order) and reports days that already have visits booked; `GET /clinics/current/holidays?year=` gives Armenia's 12 non-working holidays named in the clinic's language;
+  - booking in the break or on a closed day is refused (`appointmentInClinicBreak`, `clinicClosedDay`) unless "Book anyway" (`allowOutsideHours`); free slots skip the break; a closed day has no slots;
+  - the calendar shades the break and closed days in every column, with a banner on a closed day; the month view marks closed days.
+- [x] **Setup checklist** (`GET /clinics/current/setup`, `PATCH` to hide): details, legal details, logo, opening hours, own prices, a colleague, a patient, a visit — on the admin dashboard with links, until all done or hidden.
+- [x] Tests: `test/e2e/clinic-setup.e2e-spec.ts` (8), `test/e2e/invoice-documents.e2e-spec.ts` (9). Browser walk in Armenian as admin:
+  - documents card (logo upload, ՀՎՀՀ check, preview), break hours (and the outside-hours error), 2027 holidays and a closed day over a booked visit;
+  - calendar break and closed-day banner, booking refused in the break with "Book anyway";
+  - invoice with teeth and a 10% discount (tooth 19 refused), number `ԱԴ-2026-00001`, email sent, the patient's page signed out in an English browser (still Armenian), 375px, withdrawn link;
+  - staff invite → "Invited" → the member chooses a password and signs in → audit entries.
+- [ ] Not built: a PDF attached to the email; sending the invoice by SMS or Telegram from DentFlow; per-dentist weekly breaks (dentists still block their own time); half-day holidays; Armenian Easter-related days (not public holidays); invites for platform admins via the same dialog
 
 ---
 
